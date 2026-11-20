@@ -26,8 +26,9 @@ Documento de auditoría actualizado el **20-nov-2026** tras superar las 30 opera
 3. **Motor B1 (`engines/b1_sprint/strategy.py`):**
    - **Desbloqueo en Suelo de Capitulación (`btc_capitulation_floor`):** Cuando `BTC RSI(1D) <= 21.0`, permite a `B1` cazar rebotes `LONG` extremos (`Z < -1.85` + ruptura de `High` en `5m`) aunque `B2` aún tenga `SHORT`s abiertos.
 
-### Línea Base V8.3 Sincronizada al 20-nov-2026 (14:03 hrs)
-- **Equity Total Portafolio V8.3:** **`$3,332.52 / $3,000.00` (`+11.08%` ROI | `+$332.52 USD`)**
-  - **B1 (`$600`):** `$610.84` (`+1.81%` | `27W / 16L` | `0/3` abiertas)
-  - **B2 (`$1,200`):** `$1,647.07` (`+37.26%` | `68W / 16L` | `4/4` abiertas: `SHORT SUIUSDT`, `SHORT HYPEUSDT`, `SHORT UNIUSDT`, `SHORT ETHUSDT`)
-  - **B3 (`$1,200`):** `$1,074.61` (`-10.45%` | `11W / 11L` | `2/4` abiertas: `LONG COPPERUSDT`, `LONG PAXGUSDT`; `2` cupos libres en liquidez listos para `BTCUSDT` y `QQQUSDT`)
+### Línea Base Oficial V8.3 al 20-nov-2026 (14:17 hrs — Sin ganancias retroactivas)
+- **Equity Total Portafolio al inicio de V8.3:** **`$2,880.00 / $3,000.00` (`-4.00%` ROI | `-$120.00 USD`)**
+  - **B1 (`$600`):** `$587.32` (`-2.11%` | `3W / 5L` | `0/3` abiertas)
+  - **B2 (`$1,200`):** `$1,316.22` (`+9.69%` | `14W / 7L` | `4/4` abiertas con precio de entrada de hoy `$0.00` flotante: `SHORT SUIUSDT` @ `$0.6472`, `SHORT HYPEUSDT` @ `$61.1130`, `SHORT UNIUSDT` @ `$4.4160`, `SHORT ETHUSDT` @ `$1,630.72`)
+  - **B3 (`$1,200`):** `$976.46` (`-18.63%` | `14W / 17L` | `4/4` abiertas: `LONG BTCUSDT`, `LONG QQQUSDT`, `LONG PAXGUSDT`, `LONG COPPERUSDT`)
+
