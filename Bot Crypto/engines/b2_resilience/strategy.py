@@ -38,11 +38,11 @@ class B2Strategy:
     7. Parámetros dinámicos según régimen Bull/Bear
     """
     
-    # Parámetros por régimen
+    # Parámetros por régimen (V8.3 Modo Bull Run: TP extendido 5.5x ATR en BULL para surfear tendencias completas)
     BULL_PARAMS = {
         'sl_atr_mult': 2.0,    # SL estándar
-        'tp_atr_mult': 4.0,    # TP amplio (R:R 1:2)
-        'rsi_long_min': 40, 'rsi_long_max': 70,
+        'tp_atr_mult': 5.5,    # TP amplio Modo Bull Run (complementado con Cobro 50% + Trailing EMA20 4H)
+        'rsi_long_min': 40, 'rsi_long_max': 72,
         'rsi_short_min': 30, 'rsi_short_max': 60,
         'min_strength': 0.55,
         'max_leverage': 5,
@@ -220,11 +220,14 @@ class B2Strategy:
                 long_score -= 0.25
                 long_reasons.append("RSIdiv↓ ⚠️")
         
-        # ========== SCORING SHORT (DEBILIDAD RELATIVA BAJISTA — BLOQUEADO SI REBOTE 48H >= +2.8%) ==========
+        # ========== SCORING SHORT (DEBILIDAD RELATIVA BAJISTA — BLOQUEADO SI REBOTE 48H >= +2.8% O AGOTAMIENTO EXTREMO V8.3) ==========
         short_score = 0.0
         short_reasons = []
         
-        if macro_bearish and roc_15d < -4.0 and roc_2d < 2.8:
+        # V8.3 Filtro Anti-Short-Squeeze: si ya cayó <= -22% en 15d y RSI(1H) < 34, no abrir nuevos SHORT tardíos en el piso
+        late_crash_exhaustion = (roc_15d <= -22.0 and rsi < 34.0)
+        
+        if macro_bearish and roc_15d < -4.0 and roc_2d < 2.8 and not late_crash_exhaustion:
             if bearish_cross:
                 short_score += 0.35
                 short_reasons.append("EMA20x50↓")
@@ -357,7 +360,7 @@ class B2Strategy:
             'ETHUSDT': 2, 'BTCUSDT': 1, 'BNBUSDT': 2,
             'LINKUSDT': 3, 'RENDERUSDT': 3, 'UNIUSDT': 3,
             'TAOUSDT': 2, 'HYPEUSDT': 3, 'XAGUSDT': 3,
-            'CLUSDT': 2
+            'CLUSDT': 2, 'SUIUSDT': 4, 'NVDAUSDT': 2
         }
         return prec_map.get(symbol, 2)
     

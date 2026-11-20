@@ -80,8 +80,8 @@ class B2ResilienceEngine:
         'motor_id': 'B2_REL_STRENGTH_V8',
         'version': '8.0',
         
-        # Activos exclusivos B2 V8.1: Cripto Líderes (ETH/IA/DeFi) + Plata, Petróleo y NVIDIA en Binance Futures
-        'symbols': ['ETHUSDT', 'RENDERUSDT', 'UNIUSDT', 'TAOUSDT', 'HYPEUSDT', 'XAGUSDT', 'CLUSDT', 'NVDAUSDT'],
+        # Activos exclusivos B2 V8.3: Cripto Líderes (ETH/IA/DeFi/SUI) + Plata y NVIDIA en Binance Futures (SUIUSDT reemplaza CLUSDT)
+        'symbols': ['ETHUSDT', 'RENDERUSDT', 'UNIUSDT', 'TAOUSDT', 'HYPEUSDT', 'XAGUSDT', 'SUIUSDT', 'NVDAUSDT'],
         'symbol': 'ETHUSDT',  # Default para display
         
         # Timeframes
@@ -468,7 +468,7 @@ class B2ResilienceEngine:
         'BNBUSDT': 2, 'MATICUSDT': 0, 'DOGEUSDT': 0,
         'RENDERUSDT': 1, 'UNIUSDT': 0, 'TAOUSDT': 2, 'HYPEUSDT': 2,
         'XAUUSDT': 2, 'PAXGUSDT': 3, 'XAGUSDT': 1, 'COPPERUSDT': 1,
-        'CLUSDT': 1, 'SPYUSDT': 2, 'QQQUSDT': 2, 'GDXUSDT': 1,
+        'CLUSDT': 1, 'SUIUSDT': 1, 'SPYUSDT': 2, 'QQQUSDT': 2, 'GDXUSDT': 1,
         'URNMUSDT': 1, 'NVDAUSDT': 2, 'TSLAUSDT': 1,
     }
 

@@ -87,6 +87,14 @@ class B1Strategy:
             anti_knife_ok = (c5_now > o5_now) and (c5_now > h5_prev)
 
         bear_shield_active = getattr(self, 'b2_bear_shield', False)
+        # V8.3 Desbloqueo Temprano en Suelo de Capitulación (BTC RSI 1D <= 21): permite cazar rebotes extremos (Z < -1.85) con confirmación 5m
+        btc_capitulation_floor = getattr(self, 'btc_capitulation_floor', False)
+        if bear_shield_active and btc_capitulation_floor and prev_z < -1.85 and rsi_val < 36.0 and len(klines_5m) >= 2:
+            c5_now = float(klines_5m[-1][4])
+            o5_now = float(klines_5m[-1][1])
+            h5_prev = float(klines_5m[-2][2])
+            if (c5_now > o5_now) and (c5_now > h5_prev):
+                bear_shield_active = False
 
         if not bear_shield_active and anti_knife_ok and (prev_z < -self.z_threshold or lows[-2] <= prev_l) and rsi_val < 40 and closes[-1] > opens[-1] and closes[-1] > closes[-2]:
             sl = round(entry - 1.8 * atr_val, prec)
