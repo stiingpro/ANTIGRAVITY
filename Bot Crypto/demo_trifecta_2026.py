@@ -6,12 +6,12 @@ de la regresión Ene-Sep 2026) conectándose en tiempo real a los datos de
 Binance Futures (https://fapi.binance.com) con una cuenta Demo persistente
 de $3,000 USD ($1,000 USD por motor) y espejo opcional en Binance Testnet.
 
-Motores activos (Cartera Propia V8.1 — 16 Activos):
-  - B1 (B1_RANGE_GRID_V8 - 20% Capital = $600): Grid Dinámico & Reversión en Rango (ADX < 25)
-    Activos: SOLUSDT, BNBUSDT, LINKUSDT
-  - B2 (B2_REL_STRENGTH_V8 - 40% Capital = $1,200): Rotación por Fuerza Relativa (ROC 15d + ADX > 18)
-    Activos: ETHUSDT, RENDERUSDT, UNIUSDT, TAOUSDT, HYPEUSDT, XAGUSDT, CLUSDT, NVDAUSDT
-  - B3 (B3_ANTI_DEBASEMENT_V8 - 40% Capital = $1,200): Bóveda Anti-Degradación Wyckoff (RSI < 30.5 / Z < -1.80)
+Motores activos (Cartera Propia V8.4 — 13 Activos):
+  - B1 (B1_RANGE_GRID_V8 - 10% Capital = $300): Grid Dinámico & Reversión en Rango (1H Estructural ADX < 25)
+    Activos: SOLUSDT, LINKUSDT
+  - B2 (B2_REL_STRENGTH_V8 - 45% Capital = $1,350): Rotación por Fuerza Relativa Clean R:R (ADX >= 24)
+    Activos: ETHUSDT, BCHUSDT, XRPUSDT, UNIUSDT, SUIUSDT, HYPEUSDT
+  - B3 (B3_ANTI_DEBASEMENT_V8 - 45% Capital = $1,350): Bóveda Anti-Degradación Wyckoff (Escudo BEAR V8.3)
     Activos: BTCUSDT, PAXGUSDT, COPPERUSDT, SPYUSDT, QQQUSDT
 
 Uso:
@@ -26,7 +26,7 @@ import sys
 import json
 import time
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 import urllib.request
 import urllib.parse
@@ -52,8 +52,9 @@ TAKER_FEE = 0.0004  # 0.04% comisión estándar Binance Futures USDT-M
 
 # Precisión de cantidad para enviar órdenes reales al Testnet/Demo de Binance
 TESTNET_QTY_PRECISION = {
-    "SOLUSDT": 0, "BNBUSDT": 2, "LINKUSDT": 1,
+    "SOLUSDT": 2, "BNBUSDT": 2, "LINKUSDT": 2,
     "ETHUSDT": 3, "AVAXUSDT": 1, "RENDERUSDT": 1, "UNIUSDT": 0,
+    "BCHUSDT": 3, "XRPUSDT": 1,
     "TAOUSDT": 2, "HYPEUSDT": 2, "XAGUSDT": 1, "CLUSDT": 1, "SUIUSDT": 1, "NVDAUSDT": 2,
     "BTCUSDT": 3, "PAXGUSDT": 3, "XAUUSDT": 2, "COPPERUSDT": 1,
     "SPYUSDT": 2, "QQQUSDT": 2, "ONDOUSDT": 1
@@ -95,7 +96,54 @@ def sync_positions_to_binance_demo_api(state: Dict) -> List[str]:
             desired_map[(sym, pos["side"])] = (m, pos)
 
     async def _run_sync():
-        # Abrir en Binance Demo Trading las posiciones activas de B1, B2 y B3 que aún no estén en el exchange
+        # 1. Cerrar en Binance Demo Testnet posiciones huérfanas que ya no existan en desired_map
+        for (sym, side), ex_pos in ex_map.items():
+            if (sym, side) in desired_map:
+                continue
+            qty = abs(float(ex_pos.get("quantity", 0) or 0))
+            if qty <= 0:
+                continue
+            close_side = "SELL" if side == "LONG" else "BUY"
+            try:
+                await ref_conn.cancel_all_orders(sym, position_side=side)
+            except Exception:
+                pass
+            try:
+                ref_conn.client._request_futures_api("delete", "algoOpenOrders", True, data={"symbol": sym})
+            except Exception:
+                pass
+            try:
+                order = await ref_conn.create_order(
+                    symbol=sym, side=close_side, positionSide=side,
+                    order_type="MARKET", quantity=qty
+                )
+                sync_logs.append(
+                    f"[API DEMO BINANCE - CLEANUP] Cerrada huérfana {side} {qty} {sym} (OID: {order.get('orderId')})"
+                )
+            except Exception as e:
+                sync_logs.append(f"[API DEMO BINANCE - CLEANUP] No se pudo cerrar {side} {sym}: {str(e)[:60]}")
+
+        # 2. Sincronizar SL cuando haya cambiado por Breakeven/Trailing en posiciones ya abiertas
+        for (sym, side), (m, pos) in desired_map.items():
+            if (sym, side) in ex_map and not pos.get("binance_demo_note"):
+                cur_sl = float(pos.get("stop_loss", 0) or 0)
+                if cur_sl > 0 and pos.get("sl_synced_price") != cur_sl:
+                    conn = connectors.get(m, ref_conn)
+                    ex_qty = abs(float(ex_map[(sym, side)].get("quantity", pos["quantity"]) or pos["quantity"]))
+                    exit_side = "SELL" if side == "LONG" else "BUY"
+                    try:
+                        await conn.cancel_all_orders(sym, position_side=side, order_types=["STOP_MARKET"])
+                        await conn.create_order(
+                            symbol=sym, side=exit_side, positionSide=side,
+                            order_type="STOP_MARKET", quantity=ex_qty,
+                            stopPrice=cur_sl, closePosition=False
+                        )
+                        pos["sl_synced_price"] = cur_sl
+                        sync_logs.append(f"[API DEMO BINANCE - {m}_TESTNET] SL actualizado en {sym} {side}: ${cur_sl:,.4f}")
+                    except Exception:
+                        pass
+
+        # 3. Abrir en Binance Demo Trading las posiciones activas de B1, B2 y B3 que aún no estén en el exchange
         for (sym, side), (m, pos) in desired_map.items():
             if (sym, side) in ex_map or pos.get("binance_demo_order_id") or pos.get("binance_demo_note"):
                 continue
@@ -120,15 +168,16 @@ def sync_positions_to_binance_demo_api(state: Dict) -> List[str]:
                     f"[API DEMO BINANCE - {m}_TESTNET] Ejecutada en tu cuenta Binance Demo: "
                     f"{side} {qty} {sym} (Order ID: {order.get('orderId')})"
                 )
-                # Dejar SL y TP alojados directamente en los servidores de Binance Demo (protección con PC apagado)
+                # Dejar SL y TP alojados directamente en los servidores de Binance Demo (tickSize real vía format_price)
                 exit_side = "SELL" if side == "LONG" else "BUY"
                 if pos.get("stop_loss", 0) > 0:
                     try:
                         await conn.create_order(
                             symbol=sym, side=exit_side, positionSide=side,
                             order_type="STOP_MARKET", quantity=qty,
-                            stopPrice=round(pos["stop_loss"], 2), closePosition=False
+                            stopPrice=float(pos["stop_loss"]), closePosition=False
                         )
+                        pos["sl_synced_price"] = float(pos["stop_loss"])
                     except Exception:
                         pass
                 if pos.get("take_profit", 0) > 0:
@@ -136,7 +185,7 @@ def sync_positions_to_binance_demo_api(state: Dict) -> List[str]:
                         await conn.create_order(
                             symbol=sym, side=exit_side, positionSide=side,
                             order_type="TAKE_PROFIT_MARKET", quantity=qty,
-                            stopPrice=round(pos["take_profit"], 2), closePosition=False
+                            stopPrice=float(pos["take_profit"]), closePosition=False
                         )
                     except Exception:
                         pass
@@ -192,7 +241,7 @@ def fetch_binance_price(symbol: str) -> float:
 
 
 def init_default_state() -> Dict:
-    """Inicializa el portafolio Demo con $3,000 USD (Asignación V8.1: $600 B1 [20%], $1,200 B2 [40%], $1,200 B3 [40%])."""
+    """Inicializa el portafolio Demo con $3,000 USD (Asignación V8.4: $300 B1 [10%], $1,350 B2 [45%], $1,350 B3 [45%])."""
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     return {
         "created_at": now_str,
@@ -202,25 +251,27 @@ def init_default_state() -> Dict:
         "engines": {
             "B1": {
                 "motor_id": B1SprintEngine.CONFIG["motor_id"],
-                "name": "Grid Dinámico & Reversión en Rango (ADX < 25)",
+                "name": "Grid Dinámico & Reversión en Rango (1H ADX < 25)",
                 "symbols": B1SprintEngine.CONFIG["symbols"],
-                "initial_capital": 600.0,
-                "cash_balance": 600.0,
+                "initial_capital": 300.0,
+                "cash_balance": 300.0,
                 "realized_pnl": 0.0,
                 "wins": 0,
                 "losses": 0,
+                "cooldowns": {},
                 "open_positions": {},
                 "closed_trades": []
             },
             "B2": {
                 "motor_id": B2ResilienceEngine.CONFIG["motor_id"],
-                "name": "Rotación Fuerza Relativa Multi-Activo (ROC 15d)",
+                "name": "Rotación Fuerza Relativa Multi-Activo (Clean R:R V8.4)",
                 "symbols": B2ResilienceEngine.CONFIG["symbols"],
-                "initial_capital": 1200.0,
-                "cash_balance": 1200.0,
+                "initial_capital": 1350.0,
+                "cash_balance": 1350.0,
                 "realized_pnl": 0.0,
                 "wins": 0,
                 "losses": 0,
+                "cooldowns": {},
                 "open_positions": {},
                 "closed_trades": []
             },
@@ -228,11 +279,12 @@ def init_default_state() -> Dict:
                 "motor_id": B3AnchorEngine.CONFIG["motor_id"],
                 "name": "Bóveda Anti-Degradación Monetaria Wyckoff",
                 "symbols": B3AnchorEngine.CONFIG["symbols"],
-                "initial_capital": 1200.0,
-                "cash_balance": 1200.0,
+                "initial_capital": 1350.0,
+                "cash_balance": 1350.0,
                 "realized_pnl": 0.0,
                 "wins": 0,
                 "losses": 0,
+                "cooldowns": {},
                 "open_positions": {},
                 "closed_trades": []
             }
@@ -249,6 +301,8 @@ def load_state() -> Dict:
                 st["engines"]["B1"]["symbols"] = B1SprintEngine.CONFIG["symbols"]
                 st["engines"]["B2"]["symbols"] = B2ResilienceEngine.CONFIG["symbols"]
                 st["engines"]["B3"]["symbols"] = B3AnchorEngine.CONFIG["symbols"]
+                for k in ("B1", "B2", "B3"):
+                    st["engines"][k].setdefault("cooldowns", {})
             return st
         except Exception:
             pass
@@ -297,81 +351,113 @@ def update_and_check_positions(
         pnl_pct = round((net_pnl / pos["margin"]) * 100, 2) if pos["margin"] > 0 else 0.0
         pos["unrealized_pnl_pct"] = pnl_pct
 
-        # ─── V8.3/V8.3: COBRO PARCIAL 50% (+4.0% ROI) + CANDADO ESCALONADO + TRAILING EMA20(4H) ───
+        # ─── V8.4: GESTIÓN DIFERENCIADA POR MOTOR (SIN ESTRANGULAR GANADORES EN B2) ───
         if not hit_tp and not hit_sl:
-            # 1A. Si alcanza >= +4.0% sobre margen y aún no ha cobrado el 50% parcial, cobrar 50% a la caja
-            if pnl_pct >= 4.0 and not pos.get("partial_tp_taken", False):
-                half_pnl = round(net_pnl * 0.5, 2)
-                half_qty = round(qty * 0.5, 4)
-                half_margin = round(pos["margin"] * 0.5, 2)
-                half_notional = round(notional * 0.5, 2)
-
-                eng_state["cash_balance"] = round(eng_state["cash_balance"] + half_pnl, 2)
-                eng_state["realized_pnl"] = round(eng_state["realized_pnl"] + half_pnl, 2)
-                eng_state["wins"] += 1
-                eng_state["closed_trades"].append({
-                    "symbol": sym,
-                    "side": side,
-                    "entry_price": entry,
-                    "exit_price": price,
-                    "net_pnl": half_pnl,
-                    "reason_entry": pos["reason"],
-                    "reason_exit": "PARTIAL_TP_50%_V8.3",
-                    "opened_at": pos["opened_at"],
-                    "closed_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                })
-
-                pos["quantity"] = round(qty - half_qty, 4)
-                pos["margin"] = round(pos["margin"] - half_margin, 2)
-                pos["notional"] = round(notional - half_notional, 2)
-                pos["unrealized_pnl"] = round(net_pnl - half_pnl, 2)
-                pos["partial_tp_taken"] = True
-                qty = pos["quantity"]
-                notional = pos["notional"]
-                fee_est = notional * TAKER_FEE * 2
-
-                events.append(
-                    f"[{engine_key}] 💰 COBRO PARCIAL 50% V8.3 en {sym} {side} @ ${price:,.4f} -> "
-                    f"Ganancia Embolsada: ${half_pnl:+,.2f} (50% restante corre libre)"
-                )
-
-            # 1B. Candado de Stop Loss + Trailing Stop EMA20(4H) V8.3 sobre la posición restante
             old_sl = pos["stop_loss"]
-            if pnl_pct >= 8.0:
-                # Escalón 2 (+8% ROI sobre margen) -> Asegurar +4.5% sobre margen o Trailing EMA20(4H)
-                lock_move = 0.045 / lev
-                ema20_ref = (ema20_4h_map or {}).get(sym, 0.0)
-                if side in ("LONG", "BUY"):
-                    new_sl = round(entry * (1.0 + lock_move), 4)
-                    if ema20_ref > 0 and price > ema20_ref * 1.008:
-                        trail_sl = round(ema20_ref * 0.996, 4)
-                        if trail_sl > new_sl:
-                            new_sl = trail_sl
-                    if new_sl > old_sl:
-                        pos["stop_loss"] = new_sl
-                        events.append(f"[{engine_key}] 🔒 CANDADO/TRAILING V8.3 en {sym} {side}: SL subido a ${new_sl:,.4f}")
-                else:
-                    new_sl = round(entry * (1.0 - lock_move), 4)
-                    if ema20_ref > 0 and price < ema20_ref * 0.992:
-                        trail_sl = round(ema20_ref * 1.004, 4)
-                        if trail_sl < new_sl:
-                            new_sl = trail_sl
-                    if old_sl == 0 or new_sl < old_sl:
-                        pos["stop_loss"] = new_sl
-                        events.append(f"[{engine_key}] 🔒 CANDADO/TRAILING V8.3 en {sym} {side}: SL bajado a ${new_sl:,.4f}")
-            elif pnl_pct >= 4.0:
-                # Escalón 1 (+4% ROI sobre margen) -> Asegurar Breakeven Positivo (+1.0% sobre margen)
-                lock_move = 0.010 / lev
-                if side in ("LONG", "BUY"):
-                    new_sl = round(entry * (1.0 + lock_move), 4)
-                    if new_sl > old_sl:
-                        pos["stop_loss"] = new_sl
-                        events.append(f"[{engine_key}] 🛡️ CANDADO BREAKEVEN (+1.0% asegurado) en {sym} {side}: SL protegido en ${new_sl:,.4f}")
-                else:
-                    new_sl = round(entry * (1.0 - lock_move), 4)
-                    if old_sl == 0 or new_sl < old_sl:
-                        pos["stop_loss"] = new_sl
-                        events.append(f"[{engine_key}] 🛡️ CANDADO BREAKEVEN (+1.0% asegurado) en {sym} {side}: SL protegido en ${new_sl:,.4f}")
+            ema20_ref = (ema20_4h_map or {}).get(sym, 0.0)
+
+            if engine_key == "B2":
+                # B2 V8.4: NO cortar en +4%; dejar correr hasta +10% (Breakeven +1.5%) y +14% (+6.0% o Trailing EMA20 4H)
+                if pnl_pct >= 14.0:
+                    lock_move = 0.060 / lev
+                    if side in ("LONG", "BUY"):
+                        new_sl = round(entry * (1.0 + lock_move), 4)
+                        if ema20_ref > 0 and price > ema20_ref * 1.01:
+                            new_sl = max(new_sl, round(ema20_ref * 0.995, 4))
+                        if new_sl > old_sl:
+                            pos["stop_loss"] = new_sl
+                            events.append(f"[B2] 🔒 TRAILING V8.4 (+6.0%/EMA20) en {sym} {side}: SL subido a ${new_sl:,.4f}")
+                    else:
+                        new_sl = round(entry * (1.0 - lock_move), 4)
+                        if ema20_ref > 0 and price < ema20_ref * 0.99:
+                            new_sl = min(new_sl, round(ema20_ref * 1.005, 4))
+                        if old_sl == 0 or new_sl < old_sl:
+                            pos["stop_loss"] = new_sl
+                            events.append(f"[B2] 🔒 TRAILING V8.4 (+6.0%/EMA20) en {sym} {side}: SL bajado a ${new_sl:,.4f}")
+                elif pnl_pct >= 10.0:
+                    lock_move = 0.015 / lev
+                    if side in ("LONG", "BUY"):
+                        new_sl = round(entry * (1.0 + lock_move), 4)
+                        if new_sl > old_sl:
+                            pos["stop_loss"] = new_sl
+                            events.append(f"[B2] 🛡️ BREAKEVEN V8.4 (+1.5% tras +10% ROI) en {sym} {side}: SL en ${new_sl:,.4f}")
+                    else:
+                        new_sl = round(entry * (1.0 - lock_move), 4)
+                        if old_sl == 0 or new_sl < old_sl:
+                            pos["stop_loss"] = new_sl
+                            events.append(f"[B2] 🛡️ BREAKEVEN V8.4 (+1.5% tras +10% ROI) en {sym} {side}: SL en ${new_sl:,.4f}")
+
+            elif engine_key == "B3":
+                # B3 V8.4: Cobro Parcial 50% elevado a +6.0% ROI + Candado Nivel 2 en +10.0% ROI
+                if pnl_pct >= 6.0 and not pos.get("partial_tp_taken", False):
+                    half_pnl = round(net_pnl * 0.5, 2)
+                    half_qty = round(qty * 0.5, 4)
+                    half_margin = round(pos["margin"] * 0.5, 2)
+                    half_notional = round(notional * 0.5, 2)
+
+                    eng_state["cash_balance"] = round(eng_state["cash_balance"] + half_pnl, 2)
+                    eng_state["realized_pnl"] = round(eng_state["realized_pnl"] + half_pnl, 2)
+                    eng_state["wins"] += 1
+                    eng_state["closed_trades"].append({
+                        "symbol": sym, "side": side, "entry_price": entry, "exit_price": price,
+                        "net_pnl": half_pnl, "reason_entry": pos["reason"],
+                        "reason_exit": "PARTIAL_TP_50%_V8.4", "opened_at": pos["opened_at"],
+                        "closed_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    })
+
+                    pos["quantity"] = round(qty - half_qty, 4)
+                    pos["margin"] = round(pos["margin"] - half_margin, 2)
+                    pos["notional"] = round(notional - half_notional, 2)
+                    pos["unrealized_pnl"] = round(net_pnl - half_pnl, 2)
+                    pos["partial_tp_taken"] = True
+                    qty = pos["quantity"]
+                    notional = pos["notional"]
+                    fee_est = notional * TAKER_FEE * 2
+
+                    events.append(
+                        f"[B3] 💰 COBRO PARCIAL 50% V8.4 en {sym} {side} @ ${price:,.4f} -> "
+                        f"Ganancia Embolsada: ${half_pnl:+,.2f} (50% restante corre libre)"
+                    )
+
+                if pnl_pct >= 10.0:
+                    lock_move = 0.050 / lev
+                    if side in ("LONG", "BUY"):
+                        new_sl = round(entry * (1.0 + lock_move), 4)
+                        if new_sl > old_sl:
+                            pos["stop_loss"] = new_sl
+                            events.append(f"[B3] 🔒 CANDADO NIVEL 2 (+5.0% asegurado) en {sym} {side}: SL subido a ${new_sl:,.4f}")
+                    else:
+                        new_sl = round(entry * (1.0 - lock_move), 4)
+                        if old_sl == 0 or new_sl < old_sl:
+                            pos["stop_loss"] = new_sl
+                            events.append(f"[B3] 🔒 CANDADO NIVEL 2 (+5.0% asegurado) en {sym} {side}: SL bajado a ${new_sl:,.4f}")
+                elif pnl_pct >= 6.0:
+                    lock_move = 0.015 / lev
+                    if side in ("LONG", "BUY"):
+                        new_sl = round(entry * (1.0 + lock_move), 4)
+                        if new_sl > old_sl:
+                            pos["stop_loss"] = new_sl
+                            events.append(f"[B3] 🛡️ CANDADO BREAKEVEN (+1.5% asegurado) en {sym} {side}: SL protegido en ${new_sl:,.4f}")
+                    else:
+                        new_sl = round(entry * (1.0 - lock_move), 4)
+                        if old_sl == 0 or new_sl < old_sl:
+                            pos["stop_loss"] = new_sl
+                            events.append(f"[B3] 🛡️ CANDADO BREAKEVEN (+1.5% asegurado) en {sym} {side}: SL protegido en ${new_sl:,.4f}")
+
+            else:
+                # B1 V8.4: Sin cobro parcial prematuro; breakeven (+1.0% margen) solo si supera +5.0% ROI
+                if pnl_pct >= 5.0:
+                    lock_move = 0.010 / lev
+                    if side in ("LONG", "BUY"):
+                        new_sl = round(entry * (1.0 + lock_move), 4)
+                        if new_sl > old_sl:
+                            pos["stop_loss"] = new_sl
+                            events.append(f"[B1] 🛡️ CANDADO BREAKEVEN (+1.0%) en {sym} {side}: SL en ${new_sl:,.4f}")
+                    else:
+                        new_sl = round(entry * (1.0 - lock_move), 4)
+                        if old_sl == 0 or new_sl < old_sl:
+                            pos["stop_loss"] = new_sl
+                            events.append(f"[B1] 🛡️ CANDADO BREAKEVEN (+1.0%) en {sym} {side}: SL en ${new_sl:,.4f}")
 
         if hit_tp:
             tp_p = pos["take_profit"]
@@ -390,6 +476,8 @@ def update_and_check_positions(
             eng_state["wins"] += 1
         else:
             eng_state["losses"] += 1
+            cd_hours = {"B1": 6, "B2": 16, "B3": 8}.get(engine_key, 8)
+            eng_state.setdefault("cooldowns", {})[sym] = (datetime.now() + timedelta(hours=cd_hours)).strftime("%Y-%m-%d %H:%M:%S")
 
         trade_record = {
             "symbol": sym,
@@ -421,11 +509,18 @@ def open_demo_position(
     reason: str,
     max_open: int = 3
 ) -> Optional[str]:
-    """Abre una posición virtual en la cuenta Demo del motor correspondiente."""
+    """Abre una posición virtual en la cuenta Demo del motor correspondiente respetando cupos y cooldowns."""
     if symbol in eng_state["open_positions"]:
         return None
     if len(eng_state["open_positions"]) >= max_open:
         return None
+    cd_until = (eng_state.get("cooldowns") or {}).get(symbol)
+    if cd_until:
+        try:
+            if datetime.now() < datetime.strptime(cd_until, "%Y-%m-%d %H:%M:%S"):
+                return None
+        except Exception:
+            pass
 
     margin = round(eng_state["cash_balance"] * (margin_pct / 100.0), 2)
     notional = round(margin * leverage, 2)
@@ -564,10 +659,10 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
             data_4h = {"symbol": sym, "klines": klines_4h, "price": price, "timeframe": "4h"}
 
             sig = b2_strat.analyze(data_1h, data_4h)
-            if roc_15d < -4.0 and roc_2d >= 2.8:
-                status_txt = f"FILTRO V-REBOTE 48H (+{roc_2d:.1f}% bloquea SHORT)"
+            if adx_4h < 24.0:
+                status_txt = f"SIERRA LATERAL (ADX {adx_4h:.1f} < 24 bloquea B2)"
             elif roc_15d <= -22.0 and rsi_1h < 34.0:
-                status_txt = f"FILTRO ANTI-SQUEEZE V8.3 (ROC15d={roc_15d:.1f}%, RSI={rsi_1h:.0f} agotado)"
+                status_txt = f"FILTRO ANTI-SQUEEZE V8.4 (ROC15d={roc_15d:.1f}%, RSI={rsi_1h:.0f} agotado)"
             elif sig:
                 status_txt = f"SEÑAL {sig.side.name} (Score {sig.strength:.2f}): {sig.reason}"
                 b2_candidates.append((max(abs(roc_15d), abs(roc_2d)), sig))
@@ -579,7 +674,7 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
                 "price": price,
                 "metric_1": f"ROC15d:{roc_15d:+.1f}%",
                 "metric_2": f"48h:{roc_2d:+.1f}% | ADX:{adx_4h:.1f}",
-                "filter": "ADX > 18 & Anti-V/Squeeze V8.3",
+                "filter": "ADX >= 24 & EMA50/200 V8.4",
                 "status": status_txt
             })
         except Exception as e:
@@ -589,7 +684,7 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
                 "filter": "-", "status": "Error de conexión"
             })
 
-    # Primero actualizar y aplicar Cobro Parcial 50% + Candados + Trailing EMA20(4H) V8.3 en B2
+    # Primero actualizar Trailing/Breakeven en B2 antes de evaluar nuevos cupos y antes de correr B1
     events.extend(update_and_check_positions("B2", b2_state, live_prices, ema20_4h_map=ema20_4h_map))
 
     # Ordenar candidatos de B2 por mayor Fuerza Relativa para entrar primero en los líderes
@@ -598,12 +693,12 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
         ev = open_demo_position(
             "B2", b2_state, sig.symbol, sig.side.name, sig.entry_price,
             sig.stop_loss, sig.take_profit,
-            leverage=sig.leverage, margin_pct=20.0, reason=sig.reason, max_open=4
+            leverage=2, margin_pct=20.0, reason=sig.reason, max_open=4
         )
         if ev:
             events.append(ev)
 
-    # ─── 3. ESCANEO MOTOR B1 (Grid Dinámico & Reversión en Rango ADX < 25 + Escudo Bajista B2 + Desbloqueo Suelo V8.3) ───
+    # ─── 3. ESCANEO MOTOR B1 (Grid Dinámico & Reversión en Rango 1H Estructural ADX < 25 + Escudo Bajista B2) ───
     b1_state = state["engines"]["B1"]
     b2_active_shorts = sum(1 for p in b2_state["open_positions"].values() if p.get("side") == "SHORT")
     b1_strat.b2_bear_shield = (b2_active_shorts >= 3)
@@ -611,44 +706,44 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
 
     for sym in B1SprintEngine.CONFIG["symbols"]:
         try:
-            klines_5m = fetch_binance_klines(sym, "5m", limit=100)
-            klines_15m = fetch_binance_klines(sym, "15m", limit=100)
-            price = float(klines_5m[-1][4])
+            klines_15m = fetch_binance_klines(sym, "15m", limit=60)
+            klines_1h = fetch_binance_klines(sym, "1h", limit=100)
+            price = float(klines_1h[-1][4])
             live_prices[sym] = price
 
-            closes_15m = [float(k[4]) for k in klines_15m]
-            highs_15m = [float(k[2]) for k in klines_15m]
-            lows_15m = [float(k[3]) for k in klines_15m]
-            adx_15m = b1_strat._adx(highs_15m, lows_15m, closes_15m, 14)
-            z_15m = b1_strat._zscore(closes_15m, 20)
-            rsi_5m = b1_strat._rsi([float(k[4]) for k in klines_5m], 14)
+            closes_1h = [float(k[4]) for k in klines_1h]
+            highs_1h = [float(k[2]) for k in klines_1h]
+            lows_1h = [float(k[3]) for k in klines_1h]
+            adx_1h = b1_strat._adx(highs_1h, lows_1h, closes_1h, 14)
+            z_1h = b1_strat._zscore(closes_1h, 20)
+            rsi_1h = b1_strat._rsi(closes_1h, 14)
 
-            data_5m = {"symbol": sym, "klines": klines_5m, "price": price}
             data_15m = {"symbol": sym, "klines": klines_15m, "price": price}
+            data_1h = {"symbol": sym, "klines": klines_1h, "price": price}
 
-            sig = b1_strat.analyze(data_5m, data_15m)
-            if adx_15m >= 25.0:
-                status_txt = f"PAUSADO POR TENDENCIA FUERTE (ADX {adx_15m:.1f} >= 25)"
+            sig = b1_strat.analyze(data_15m, data_15m, data_1h=data_1h)
+            if adx_1h >= 25.0:
+                status_txt = f"PAUSADO POR TENDENCIA FUERTE (ADX 1H {adx_1h:.1f} >= 25)"
             elif sig:
                 status_txt = f"SEÑAL {sig.side.name}: {sig.reason}"
                 ev = open_demo_position(
                     "B1", b1_state, sym, sig.side.name, price,
                     sig.stop_loss, sig.take_profit,
-                    leverage=3, margin_pct=20.0, reason=sig.reason, max_open=3
+                    leverage=2, margin_pct=20.0, reason=sig.reason, max_open=2
                 )
                 if ev:
                     events.append(ev)
-            elif b1_strat.b2_bear_shield and z_15m <= -1.45:
+            elif b1_strat.b2_bear_shield and z_1h <= -1.65:
                 status_txt = f"ESCUDO BAJISTA B2 ACTIVO ({b2_active_shorts} SHORTs en B2 bloquean LONGs)"
             else:
-                status_txt = f"RANGO ACTIVO (Esperando |Z|>=1.45, actual {z_15m:+.2f})"
+                status_txt = f"RANGO 1H ACTIVO (Esperando |Z|>=1.65, actual {z_1h:+.2f})"
 
             diagnostics["B1"].append({
                 "symbol": sym,
                 "price": price,
-                "metric_1": f"ADX(15m): {adx_15m:.1f}",
-                "metric_2": f"Z(15m): {z_15m:+.2f} | RSI(5m): {rsi_5m:.1f}",
-                "filter": "ADX < 25 & |Z| >= 1.45",
+                "metric_1": f"ADX(1H): {adx_1h:.1f}",
+                "metric_2": f"Z(1H): {z_1h:+.2f} | RSI(1H): {rsi_1h:.1f}",
+                "filter": "ADX < 25 & |Z| >= 1.65 (1H)",
                 "status": status_txt
             })
         except Exception as e:
@@ -665,7 +760,7 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
     events.extend(sync_events)
 
     if events:
-        tg_msg = "⚡ ACTUALIZACIÓN DEMO TRIFECTA V8.3:\n" + "\n".join(f"• {e}" for e in events[:8])
+        tg_msg = "⚡ ACTUALIZACIÓN DEMO TRIFECTA V8.4:\n" + "\n".join(f"• {e}" for e in events[:8])
         send_telegram_alert(tg_msg)
 
     state["scans_completed"] = state.get("scans_completed", 0) + 1
@@ -676,7 +771,7 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
 def print_dashboard(state: Dict, scan_result: Optional[Dict] = None):
     """Imprime el panel ejecutivo de la Demo en consola."""
     print("\n" + "═" * 100)
-    print(f"🏦 PANEL DEMO EN VIVO BINANCE FUTURES — ARQUITECTURA TRIFECTA 2026 (V8.3 CARTERA PROPIA)")
+    print(f"🏦 PANEL DEMO EN VIVO BINANCE FUTURES — ARQUITECTURA TRIFECTA 2026 (V8.4 CARTERA PROPIA)")
     print(f"🕒 Actualizado: {state['last_updated']} | Escaneos: {state['scans_completed']} | Régimen Macro B3: {state.get('global_regime', 'NORMAL')}")
     print("═" * 100)
 
@@ -694,7 +789,7 @@ def print_dashboard(state: Dict, scan_result: Optional[Dict] = None):
         total_initial += init_cap
         total_equity += equity
         total_open += len(eng["open_positions"])
-        max_slots = 3 if key == "B1" else 4
+        max_slots = 2 if key == "B1" else 4
 
         print(
             f"🔹 {key} [{eng['motor_id']}] — {eng['name']}\n"
@@ -726,7 +821,7 @@ def print_dashboard(state: Dict, scan_result: Optional[Dict] = None):
         else:
             print("\nℹ️ Sin cierres ni nuevas aperturas en este segundo exacto.")
 
-        print("\n📡 RADAR EN TIEMPO REAL DE LOS 16 ACTIVOS EN BINANCE FUTURES (V8.3):")
+        print("\n📡 RADAR EN TIEMPO REAL DE LOS 13 ACTIVOS EN BINANCE FUTURES (V8.4):")
         for key in ("B1", "B2", "B3"):
             print(f"\n  [{key} — {state['engines'][key]['motor_id']}]")
             for d in scan_result["diagnostics"][key]:
@@ -754,7 +849,7 @@ def _send_tg_message(tok: str, chat_id: str, text: str):
 
 def _build_demo_telegram_text(state: Dict) -> str:
     lines = [
-        "🏦 *PORTAFOLIO DEMO TRIFECTA V8.3 (CARTERA PROPIA)*",
+        "🏦 *PORTAFOLIO DEMO TRIFECTA V8.4 (CARTERA PROPIA)*",
         f"🕒 `{state['last_updated']}` | Escaneos: `{state.get('scans_completed', 0)}` | Régimen: *{state.get('global_regime', 'NORMAL')}*\n"
     ]
     tot_init, tot_eq = 0.0, 0.0
@@ -765,7 +860,7 @@ def _build_demo_telegram_text(state: Dict) -> str:
         roi = ((eq - eng["initial_capital"]) / eng["initial_capital"]) * 100.0
         tot_init += eng["initial_capital"]
         tot_eq += eq
-        max_slots = 3 if k == "B1" else 4
+        max_slots = 2 if k == "B1" else 4
         lines.append(f"🔹 *{k}* (`{eng['motor_id']}`): `${eq:,.2f}` (`{roi:+.2f}%`) | Abiertas: `{len(eng['open_positions'])}/{max_slots}`")
         for sym, p in eng["open_positions"].items():
             ptp_tag = " `[50% Cobrado 💰]`" if p.get("partial_tp_taken") else ""
@@ -840,7 +935,7 @@ def process_pending_telegram_commands(offset_holder: List[int]):
 
             cmd = text.split()[0].lower().split("@")[0]
             if cmd in ("/demo", "/status", "/positions", "/pnl", "/balance"):
-                _send_tg_message(tok, chat_id, "📡 *Actualizando precios en vivo de los 16 activos en Binance Futures (V8.3)...*")
+                _send_tg_message(tok, chat_id, "📡 *Actualizando precios en vivo de los 13 activos en Binance Futures (V8.4)...*")
                 st = load_state()
                 run_live_scan(st)
                 _send_tg_message(tok, chat_id, _build_demo_telegram_text(st))

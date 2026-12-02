@@ -72,17 +72,17 @@ class B1SprintEngine:
 
     CONFIG = {
         'motor_id': 'B1_RANGE_GRID_V8',
-        'symbols': ['SOLUSDT', 'BNBUSDT', 'LINKUSDT'],  # Pares exclusivos de oscilación en rango
-        'timeframes': ['5m', '15m'],
-        'max_leverage': 3,             # 2.5x - 3x validado en regresión 2026 (+42.85%)
+        'symbols': ['SOLUSDT', 'LINKUSDT'],  # Pares exclusivos de oscilación en rango (sale BNBUSDT)
+        'timeframes': ['15m', '1h'],
+        'max_leverage': 2,             # V8.4: 2x conservador en modo 1H estructural
         'max_position_size_pct': 5.0,
-        'max_open_positions': 3,
+        'max_open_positions': 2,
         'max_daily_drawdown_pct': 8.0,
         'max_total_drawdown_pct': 15.0, # Kill Switch
         'ema_fast': 9, 'ema_slow': 21, 'ema_macro': 200,
         'bb_period': 20, 'bb_std': 2.0,
         'adx_max_range': 25.0,
-        'z_score_threshold': 1.45,
+        'z_score_threshold': 1.65,
         'vwap_lookback': 20,
     }
     

@@ -32,3 +32,31 @@ Documento de auditoría actualizado el **20-nov-2026** tras superar las 30 opera
   - **B2 (`$1,200`):** `$1,316.22` (`+9.69%` | `14W / 7L` | `4/4` abiertas con precio de entrada de hoy `$0.00` flotante: `SHORT SUIUSDT` @ `$0.6472`, `SHORT HYPEUSDT` @ `$61.1130`, `SHORT UNIUSDT` @ `$4.4160`, `SHORT ETHUSDT` @ `$1,630.72`)
   - **B3 (`$1,200`):** `$976.46` (`-18.63%` | `14W / 17L` | `4/4` abiertas: `LONG BTCUSDT`, `LONG QQQUSDT`, `LONG PAXGUSDT`, `LONG COPPERUSDT`)
 
+---
+
+## 3. Cierre de Etapa 2 (V8.3) e Inicio de Etapa 3 — V8.4 "Clean R:R, Anti-Whipsaw & Full Testnet Sync" (02-dic-2026)
+
+### Resultado Real Honesto de Etapa 2 — V8.3 en Sierra (20-nov al 02-dic-2026 | 12 días)
+- **Total Portafolio V8.3:** **`$2,726.88 / $3,000.00` (`-9.10%` ROI | `-$153.12` en la etapa | `77W / 50L`)**
+  - **B1 (`15m` Rango):** `$531.45` (`-11.42%` | `-$55.87` en etapa | `19W / 33L`) — ruido intradía sin cooldown + `BNBUSDT` (`-$20.58`, `0W/7L` en Testnet).
+  - **B2 (`1H/4H` Tendencia):** `$1,119.44` (`-6.71%` | `-$196.78` en etapa | `42W / 14L`) — R:R invertido (`+$8.06` win vs `-$37.17` loss por corte prematuro 50% en `+4%` + `SL` sin tope hasta `7.9%` + regla `V-Rebote 48h` que compró techos).
+  - **B3 (`4H` Wyckoff + Escudo BEAR):** `$1,075.99` (`-10.33%` | **`+$99.53` en etapa** | `16W / 3L`, `84%` WR) — único motor ganador en la etapa gracias al Escudo Macro `BEAR`.
+
+### Mejoras Aplicadas en V8.4 (02-dic-2026)
+1. **Asignación de Capital (`$3,000` Base):** `10%` B1 (`$300`), `45%` B2 (`$1,350`), `45%` B3 (`$1,350`).
+2. **Motor B1 (`1H` Estructural + Cooldown):** Pasa de `15m` a `1H` (`Z >= 1.65`), `2x`, máximo `2` cupos, cooldown de `6h` tras SL, sin cobro parcial prematuro (`+5%` breakeven). Sale `BNBUSDT`; quedan **`SOLUSDT`, `LINKUSDT`**.
+3. **Motor B2 (Clean R:R + Anti-Whipsaw + Cartera Cripto Pura):**
+   - Eliminada la persecución de `V-Rebote 48h`. Alineación estricta `> EMA50/200 (4H)` para `LONG` y `< EMA50/200 (4H)` para `SHORT`, con filtro de tendencia `ADX(4H) >= 24.0` y límite de extensión `48h`.
+   - Tope duro de Stop Loss (`2.0%–3.2%` en precio) y Take Profit `>= 7.5%` (`R:R >= 1 : 2.35`), apalancamiento fijo `2x`.
+   - Sin corte prematuro al `+4%`: breakeven `+1.5%` al alcanzar `+10%` ROI y Trailing `EMA20(4H)` desde `+14%` ROI. Cooldown `16h` tras SL.
+   - Cartera de 6 criptos 100% operables en Testnet y Mainnet: **`ETHUSDT`, `BCHUSDT`, `XRPUSDT`, `UNIUSDT`, `SUIUSDT`, `HYPEUSDT`** (salen `NVDAUSDT`, `RENDERUSDT`, `TAOUSDT`, `XAGUSDT`).
+4. **Motor B3 (Wyckoff Vault):** Mantiene Escudo Macro `BEAR` V8.3 y los 5 activos (`BTCUSDT`, `PAXGUSDT`, `COPPERUSDT`, `SPYUSDT`, `QQQUSDT`); sube gatillo de cobro parcial del 50% de `+4%` a `+6%` ROI y breakeven Nivel 2 en `+10%` ROI, con cooldown `8h` tras SL.
+5. **Sincronización Bidireccional Binance Demo Testnet (`sync_positions_to_binance_demo_api`):** Cierra posiciones huérfanas al salir de `open_positions`, usa `tickSize` real en SL/TP (`format_price`) y actualiza la orden `STOP_MARKET` en el exchange al mover breakeven/trailing.
+
+### Línea Base Oficial V8.4 al 02-dic-2026 (Sin ganancias retroactivas)
+- **Equity Total Portafolio al inicio de V8.4:** **`$2,726.88 / $3,000.00` (`-9.10%` ROI | `-$273.12 USD`)**
+  - **B1 (`$300` base):** `$265.73` (`-11.42%` | `-$34.27`)
+  - **B2 (`$1,350` base):** `$1,259.37` (`-6.71%` | `-$90.63`)
+  - **B3 (`$1,350` base):** `$1,201.78` (`-10.98%` / `-10.33%` | `-$148.22`)
+
+

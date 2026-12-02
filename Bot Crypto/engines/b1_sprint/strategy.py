@@ -15,13 +15,13 @@ logger = logging.getLogger('B1_Strategy')
 
 class B1Strategy:
     """
-    B1 V8 Strategy — Grid Dinámico & Reversión en Rangos Laterales (Filtro ADX < 25).
+    B1 V8.4 Strategy — Grid Dinámico & Reversión en Rangos Laterales (1H Estructural ADX < 25).
     Campeón #1 de la Regresión 2026 (+42.85% ROI, Win Rate 61.5%, MaxDD -14.29%).
 
     Filosofía:
-    - Cosecha el 70% del tiempo en que el mercado se mueve en rangos laterales (ADX < 25).
-    - Compra el borde inferior del canal estadístico (Z-Score < -1.45 y RSI < 40) con vela de giro alcista.
-    - Vende el borde superior del canal estadístico (Z-Score > +1.45 y RSI > 60) con vela de giro bajista.
+    - Cosecha el 70% del tiempo en que el mercado se mueve en rangos laterales (ADX < 25) sobre velas 1H.
+    - Compra el borde inferior del canal estadístico (Z-Score < -1.65 y RSI < 40) con vela de giro alcista.
+    - Vende el borde superior del canal estadístico (Z-Score > +1.65 y RSI > 60) con vela de giro bajista.
     - Se apaga automáticamente cuando ADX >= 25 (dejando que B2 opere la tendencia fuerte).
     """
     
@@ -31,9 +31,9 @@ class B1Strategy:
         self.bb_std = config.get('bb_std', 2.0)
         self.ema_macro = config.get('ema_macro', 200)
         self.adx_max_range = config.get('adx_max_range', 25.0)
-        self.z_threshold = config.get('z_score_threshold', 1.45)
+        self.z_threshold = config.get('z_score_threshold', 1.65)
         
-        logger.info("⚡ Estrategia B1 V8 (Grid Dinámico & Reversión en Rangos ADX < 25) inicializada")
+        logger.info("⚡ Estrategia B1 V8.4 (1H Estructural ADX < 25) inicializada")
 
     def analyze(self, data_5m: Dict, data_15m: Dict, data_1h: Dict = None) -> Optional[object]:
         """
@@ -133,7 +133,7 @@ class B1Strategy:
         """Decimales de precio según símbolo."""
         precision_map = {
             'BTCUSDT': 2, 'ETHUSDT': 2, 'BNBUSDT': 2,
-            'SOLUSDT': 2, 'AVAXUSDT': 2,
+            'SOLUSDT': 2, 'AVAXUSDT': 2, 'LINKUSDT': 3,
             'XRPUSDT': 4, 'DOGEUSDT': 5
         }
         return precision_map.get(symbol, 2)

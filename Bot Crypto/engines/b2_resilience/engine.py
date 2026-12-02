@@ -78,10 +78,10 @@ class B2ResilienceEngine:
     
     CONFIG = {
         'motor_id': 'B2_REL_STRENGTH_V8',
-        'version': '8.0',
+        'version': '8.4',
         
-        # Activos exclusivos B2 V8.3: Cripto Líderes (ETH/IA/DeFi/SUI) + Plata y NVIDIA en Binance Futures (SUIUSDT reemplaza CLUSDT)
-        'symbols': ['ETHUSDT', 'RENDERUSDT', 'UNIUSDT', 'TAOUSDT', 'HYPEUSDT', 'XAGUSDT', 'SUIUSDT', 'NVDAUSDT'],
+        # Activos exclusivos B2 V8.4: 6 criptos 100% TRADING en Testnet y Mainnet (sin gaps TradFi ni latigazos)
+        'symbols': ['ETHUSDT', 'BCHUSDT', 'XRPUSDT', 'UNIUSDT', 'SUIUSDT', 'HYPEUSDT'],
         'symbol': 'ETHUSDT',  # Default para display
         
         # Timeframes
@@ -109,7 +109,7 @@ class B2ResilienceEngine:
         # Position sizing
         'max_position_size_pct': 3.5,
         'min_leverage': 2,
-        'max_leverage': 3,           # 1.5x - 3x validado en regresión 2026 (+44.05%)
+        'max_leverage': 2,           # V8.4: 2x uniforme para R:R limpio
         'max_open_positions': 4,
         'max_positions_per_symbol': 1,
         
@@ -122,7 +122,7 @@ class B2ResilienceEngine:
         'max_daily_trades': 6,
         'max_consecutive_losses': 3,       # Pausa tras 3 pérdidas
         'loss_pause_candles': 24,          # 24 horas de pausa
-        'cooldown_candles': 6,             # 6 horas entre trades/símbolo
+        'cooldown_candles': 16,            # V8.4: 16 horas de enfriamiento tras SL
         
         # Signal
         'min_strength': 0.60,
@@ -465,7 +465,7 @@ class B2ResilienceEngine:
     QTY_PRECISION = {
         'BTCUSDT': 3, 'ETHUSDT': 3, 'SOLUSDT': 0, 'AVAXUSDT': 1,
         'DOTUSDT': 1, 'LINKUSDT': 1, 'ADAUSDT': 0, 'XRPUSDT': 1,
-        'BNBUSDT': 2, 'MATICUSDT': 0, 'DOGEUSDT': 0,
+        'BNBUSDT': 2, 'MATICUSDT': 0, 'DOGEUSDT': 0, 'BCHUSDT': 3,
         'RENDERUSDT': 1, 'UNIUSDT': 0, 'TAOUSDT': 2, 'HYPEUSDT': 2,
         'XAUUSDT': 2, 'PAXGUSDT': 3, 'XAGUSDT': 1, 'COPPERUSDT': 1,
         'CLUSDT': 1, 'SUIUSDT': 1, 'SPYUSDT': 2, 'QQQUSDT': 2, 'GDXUSDT': 1,

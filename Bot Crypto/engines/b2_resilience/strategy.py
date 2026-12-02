@@ -38,23 +38,23 @@ class B2Strategy:
     7. Parámetros dinámicos según régimen Bull/Bear
     """
     
-    # Parámetros por régimen (V8.3 Modo Bull Run: TP extendido 5.5x ATR en BULL para surfear tendencias completas)
+    # Parámetros por régimen (V8.4 Clean R:R & Anti-Whipsaw: 2x máx para evitar stops desproporcionados)
     BULL_PARAMS = {
-        'sl_atr_mult': 2.0,    # SL estándar
-        'tp_atr_mult': 5.5,    # TP amplio Modo Bull Run (complementado con Cobro 50% + Trailing EMA20 4H)
+        'sl_atr_mult': 2.0,    # SL estándar (con tope duro 3.2% en analyze)
+        'tp_atr_mult': 5.5,    # TP amplio Modo Bull Run
         'rsi_long_min': 40, 'rsi_long_max': 72,
         'rsi_short_min': 30, 'rsi_short_max': 60,
         'min_strength': 0.55,
-        'max_leverage': 5,
+        'max_leverage': 2,
     }
     
     BEAR_PARAMS = {
         'sl_atr_mult': 1.5,    # SL más ajustado (rebotes bajistas violentos)
-        'tp_atr_mult': 3.0,    # TP más corto (tomar ganancias rápido)
+        'tp_atr_mult': 3.5,    # TP con R:R >= 2.35x SL
         'rsi_long_min': 45, 'rsi_long_max': 65,   # Más restrictivo para LONGs
         'rsi_short_min': 25, 'rsi_short_max': 55,  # Más amplio para SHORTs
         'min_strength': 0.60,  # Barra más alta
-        'max_leverage': 4,     # Leverage conservador
+        'max_leverage': 2,     # V8.4: 2x uniforme
     }
     
     def __init__(self, config: Dict):
@@ -126,8 +126,8 @@ class B2Strategy:
         adx_4h = self._adx(highs_4h, lows_4h, closes_4h, 14)
         price_4h = closes_4h[-1]
         
-        # Filtro ADX: Si ADX(4H) < 18, el activo está en rango sin tendencia (lo opera B1, no B2)
-        if adx_4h < 18.0:
+        # Filtro ADX: Si ADX(4H) < 24, el activo está en sierra/rango (lo opera B1, no B2)
+        if adx_4h < 24.0:
             return None
 
         # Fuerza Relativa (ROC 48h = 12 velas 4H, ROC 7d = 42 velas 4H, ROC 15d = 90 velas 4H)
@@ -135,11 +135,9 @@ class B2Strategy:
         roc_7d = (price_4h / closes_4h[-42] - 1.0) * 100.0 if len(closes_4h) >= 42 else 0.0
         roc_15d = (price_4h / closes_4h[-90] - 1.0) * 100.0 if len(closes_4h) >= 90 else 0.0
 
-        # V8.2 Filtro Anti-Rebote en "V": detecta TANTO tendencia 15d COMO giros institucionales 48h (roc_2d >= +4.0%)
-        v_recovery_bull = (roc_2d >= 4.0 and price_4h > ema20_4h)
-        macro_bullish = (price_4h > ema50_4h and (price_4h > ema200_4h or roc_15d > 6.0)) or v_recovery_bull
-        # Prohibir sesgo bajista si el activo lleva >= +2.8% de rebote en V en las últimas 48h
-        macro_bearish = (price_4h < ema50_4h and price_4h < ema200_4h) and (roc_2d < 2.8)
+        # V8.4: Alineación estricta EMA50 y EMA200 (4H); eliminada la persecución de V-Rebote 48h
+        macro_bullish = (price_4h > ema50_4h and price_4h > ema200_4h)
+        macro_bearish = (price_4h < ema50_4h and price_4h < ema200_4h)
         macro_dist_pct = abs(price_4h - ema200_4h) / ema200_4h * 100 if ema200_4h > 0 else 0
         
         # ========== V8: SELECCIÓN DINÁMICA DE PARAMS ==========
@@ -151,7 +149,7 @@ class B2Strategy:
         rsi_short_min = regime['rsi_short_min']
         rsi_short_max = regime['rsi_short_max']
         min_strength = regime['min_strength']
-        max_leverage = min(3, regime['max_leverage'])
+        max_leverage = min(2, regime['max_leverage'])
         
         # ========== 1H: EJECUCIÓN ==========
         
@@ -177,17 +175,19 @@ class B2Strategy:
         rsi_div_bearish = self._check_rsi_divergence(closes_1h, 'bearish')
         rsi_div_bullish = self._check_rsi_divergence(closes_1h, 'bullish')
         
-        # SL/TP basado en ATR(4H) con multiplicadores dinámicos
-        sl_dist = atr_4h * sl_atr_mult if atr_4h > 0 else price * 0.025
-        tp_dist = atr_4h * tp_atr_mult if atr_4h > 0 else price * 0.05
+        # V8.4: Tope duro de Stop Loss (2.0% - 3.2% en precio) y TP >= 7.5% (R:R >= 1 : 2.35)
+        raw_sl = atr_4h * sl_atr_mult if atr_4h > 0 else price * 0.025
+        sl_dist = min(price * 0.032, max(price * 0.020, raw_sl))
+        raw_tp = atr_4h * tp_atr_mult if atr_4h > 0 else price * 0.075
+        tp_dist = max(price * 0.075, sl_dist * 2.35, raw_tp)
         
         prec = self._price_precision(symbol)
         
-        # ========== SCORING LONG (FUERZA RELATIVA ALCISTA O GIRO EN V 48H) ==========
+        # ========== SCORING LONG (ALINEACIÓN ESTRICTA >EMA50/200 4H + SIN PERSEGUIR PUMPS >10%) ==========
         long_score = 0.0
         long_reasons = []
         
-        if macro_bullish and (roc_15d > 4.0 or roc_2d >= 4.0) and roc_2d > -2.8:
+        if macro_bullish and roc_15d > 4.0 and (-2.5 < roc_2d < 10.0):
             if bullish_cross:
                 long_score += 0.35
                 long_reasons.append("EMA20x50↑")
@@ -201,12 +201,6 @@ class B2Strategy:
             elif roc_15d >= 5.0:
                 long_score += 0.15
                 long_reasons.append(f"ROC15d=+{roc_15d:.1f}%")
-            elif roc_2d >= 6.0:
-                long_score += 0.25
-                long_reasons.append(f"V-Rebote48h=+{roc_2d:.1f}%")
-            elif roc_2d >= 4.0:
-                long_score += 0.15
-                long_reasons.append(f"V-Rebote48h=+{roc_2d:.1f}%")
 
             if rsi_long_min <= rsi <= rsi_long_max:
                 long_score += 0.20
@@ -220,14 +214,14 @@ class B2Strategy:
                 long_score -= 0.25
                 long_reasons.append("RSIdiv↓ ⚠️")
         
-        # ========== SCORING SHORT (DEBILIDAD RELATIVA BAJISTA — BLOQUEADO SI REBOTE 48H >= +2.8% O AGOTAMIENTO EXTREMO V8.3) ==========
+        # ========== SCORING SHORT (ALINEACIÓN ESTRICTA <EMA50/200 4H + ANTI-SQUEEZE Y ANTI-AGOTAMIENTO 48H) ==========
         short_score = 0.0
         short_reasons = []
         
-        # V8.3 Filtro Anti-Short-Squeeze: si ya cayó <= -22% en 15d y RSI(1H) < 34, no abrir nuevos SHORT tardíos en el piso
+        # V8.3/V8.4 Filtro Anti-Short-Squeeze: si ya cayó <= -22% en 15d y RSI(1H) < 34, o cayó > 10% en 48h, no abrir SHORT tardío
         late_crash_exhaustion = (roc_15d <= -22.0 and rsi < 34.0)
         
-        if macro_bearish and roc_15d < -4.0 and roc_2d < 2.8 and not late_crash_exhaustion:
+        if macro_bearish and roc_15d < -6.0 and (-10.0 < roc_2d < 2.0) and not late_crash_exhaustion:
             if bearish_cross:
                 short_score += 0.35
                 short_reasons.append("EMA20x50↓")
@@ -357,7 +351,7 @@ class B2Strategy:
     def _price_precision(self, symbol: str) -> int:
         prec_map = {
             'SOLUSDT': 2, 'AVAXUSDT': 3, 'DOTUSDT': 3,
-            'ETHUSDT': 2, 'BTCUSDT': 1, 'BNBUSDT': 2,
+            'ETHUSDT': 2, 'BTCUSDT': 1, 'BNBUSDT': 2, 'BCHUSDT': 2, 'XRPUSDT': 4,
             'LINKUSDT': 3, 'RENDERUSDT': 3, 'UNIUSDT': 3,
             'TAOUSDT': 2, 'HYPEUSDT': 3, 'XAGUSDT': 3,
             'CLUSDT': 2, 'SUIUSDT': 4, 'NVDAUSDT': 2
