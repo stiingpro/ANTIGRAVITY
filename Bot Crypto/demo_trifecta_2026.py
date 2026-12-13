@@ -6,11 +6,11 @@ de la regresión Ene-Sep 2026) conectándose en tiempo real a los datos de
 Binance Futures (https://fapi.binance.com) con una cuenta Demo persistente
 de $3,000 USD ($1,000 USD por motor) y espejo opcional en Binance Testnet.
 
-Motores activos (Cartera Propia V8.4 — 13 Activos):
+Motores activos (Cartera Propia V8.4.1 — 12 Activos):
   - B1 (B1_RANGE_GRID_V8 - 10% Capital = $300): Grid Dinámico & Reversión en Rango (1H Estructural ADX < 25)
     Activos: SOLUSDT, LINKUSDT
-  - B2 (B2_REL_STRENGTH_V8 - 45% Capital = $1,350): Rotación por Fuerza Relativa Clean R:R (ADX >= 24)
-    Activos: ETHUSDT, BCHUSDT, XRPUSDT, UNIUSDT, SUIUSDT, HYPEUSDT
+  - B2 (B2_REL_STRENGTH_V8 - 45% Capital = $1,350): Rotación por Fuerza Relativa Clean R:R (ADX >= 24 + Anti-Rebote)
+    Activos: ETHUSDT, BCHUSDT, XRPUSDT, UNIUSDT, SUIUSDT
   - B3 (B3_ANTI_DEBASEMENT_V8 - 45% Capital = $1,350): Bóveda Anti-Degradación Wyckoff (Escudo BEAR V8.3)
     Activos: BTCUSDT, PAXGUSDT, COPPERUSDT, SPYUSDT, QQQUSDT
 
@@ -241,7 +241,7 @@ def fetch_binance_price(symbol: str) -> float:
 
 
 def init_default_state() -> Dict:
-    """Inicializa el portafolio Demo con $3,000 USD (Asignación V8.4: $300 B1 [10%], $1,350 B2 [45%], $1,350 B3 [45%])."""
+    """Inicializa el portafolio Demo con $3,000 USD (Asignación V8.4.1: $300 B1 [10%], $1,350 B2 [45%], $1,350 B3 [45%])."""
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     return {
         "created_at": now_str,
@@ -264,7 +264,7 @@ def init_default_state() -> Dict:
             },
             "B2": {
                 "motor_id": B2ResilienceEngine.CONFIG["motor_id"],
-                "name": "Rotación Fuerza Relativa Multi-Activo (Clean R:R V8.4)",
+                "name": "Rotación Fuerza Relativa Multi-Activo (Clean R:R + Anti-Rebote V8.4.1)",
                 "symbols": B2ResilienceEngine.CONFIG["symbols"],
                 "initial_capital": 1350.0,
                 "cash_balance": 1350.0,
@@ -648,17 +648,25 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
             closes_4h = [float(k[4]) for k in klines_4h]
             highs_4h = [float(k[2]) for k in klines_4h]
             lows_4h = [float(k[3]) for k in klines_4h]
-            ema20_4h_map[sym] = b2_strat._ema(closes_4h, 20)
+            ema20_4h_now = b2_strat._ema(closes_4h, 20)
+            ema20_4h_prev3 = b2_strat._ema(closes_4h[:-3], 20) if len(closes_4h) >= 25 else ema20_4h
+            ema50_4h_now = b2_strat._ema(closes_4h, 50)
+            ema200_4h_now = b2_strat._ema(closes_4h, 200)
+            ema20_4h_map[sym] = ema20_4h_now
             rsi_1h = b2_strat._rsi([float(k[4]) for k in klines_1h], 14)
 
             roc_2d = ((closes_4h[-1] / closes_4h[-12]) - 1.0) * 100.0 if len(closes_4h) >= 12 else 0.0
             roc_15d = ((closes_4h[-1] / closes_4h[-90]) - 1.0) * 100.0 if len(closes_4h) >= 90 else 0.0
+            low_7d = min(lows_4h[-42:]) if len(lows_4h) >= 42 else min(lows_4h)
+            reb_7d_pct = ((closes_4h[-1] / low_7d) - 1.0) * 100.0 if low_7d > 0 else 0.0
             adx_4h = b2_strat._adx(highs_4h, lows_4h, closes_4h, 14)
 
             data_1h = {"symbol": sym, "klines": klines_1h, "price": price, "timeframe": "1h"}
             data_4h = {"symbol": sym, "klines": klines_4h, "price": price, "timeframe": "4h"}
 
             sig = b2_strat.analyze(data_1h, data_4h)
+            macro_bearish_now = (closes_4h[-1] < ema50_4h_now and closes_4h[-1] < ema200_4h_now)
+            bounce_blocked = macro_bearish_now and (reb_7d_pct >= 11.0 or ema20_4h_now > ema20_4h_prev3)
             if adx_4h < 24.0:
                 status_txt = f"SIERRA LATERAL (ADX {adx_4h:.1f} < 24 bloquea B2)"
             elif roc_15d <= -22.0 and rsi_1h < 34.0:
@@ -666,6 +674,8 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
             elif sig:
                 status_txt = f"SEÑAL {sig.side.name} (Score {sig.strength:.2f}): {sig.reason}"
                 b2_candidates.append((max(abs(roc_15d), abs(roc_2d)), sig))
+            elif bounce_blocked and roc_15d < -6.0:
+                status_txt = f"FILTRO ANTI-REBOTE V8.4.1 (Rebote 7d=+{reb_7d_pct:.1f}% o EMA20 4H ↑)"
             else:
                 status_txt = f"Monitoreando (ROC15d={roc_15d:+.1f}%, 48h={roc_2d:+.1f}%)"
 
@@ -674,7 +684,7 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
                 "price": price,
                 "metric_1": f"ROC15d:{roc_15d:+.1f}%",
                 "metric_2": f"48h:{roc_2d:+.1f}% | ADX:{adx_4h:.1f}",
-                "filter": "ADX >= 24 & EMA50/200 V8.4",
+                "filter": "ADX >= 24 & Anti-Rebote V8.4.1",
                 "status": status_txt
             })
         except Exception as e:
@@ -760,7 +770,7 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
     events.extend(sync_events)
 
     if events:
-        tg_msg = "⚡ ACTUALIZACIÓN DEMO TRIFECTA V8.4:\n" + "\n".join(f"• {e}" for e in events[:8])
+        tg_msg = "⚡ ACTUALIZACIÓN DEMO TRIFECTA V8.4.1:\n" + "\n".join(f"• {e}" for e in events[:8])
         send_telegram_alert(tg_msg)
 
     state["scans_completed"] = state.get("scans_completed", 0) + 1
@@ -771,7 +781,7 @@ def run_live_scan(state: Dict, allow_watch_entry: bool = False) -> Dict:
 def print_dashboard(state: Dict, scan_result: Optional[Dict] = None):
     """Imprime el panel ejecutivo de la Demo en consola."""
     print("\n" + "═" * 100)
-    print(f"🏦 PANEL DEMO EN VIVO BINANCE FUTURES — ARQUITECTURA TRIFECTA 2026 (V8.4 CARTERA PROPIA)")
+    print(f"🏦 PANEL DEMO EN VIVO BINANCE FUTURES — ARQUITECTURA TRIFECTA 2026 (V8.4.1 CARTERA PROPIA)")
     print(f"🕒 Actualizado: {state['last_updated']} | Escaneos: {state['scans_completed']} | Régimen Macro B3: {state.get('global_regime', 'NORMAL')}")
     print("═" * 100)
 
@@ -821,7 +831,7 @@ def print_dashboard(state: Dict, scan_result: Optional[Dict] = None):
         else:
             print("\nℹ️ Sin cierres ni nuevas aperturas en este segundo exacto.")
 
-        print("\n📡 RADAR EN TIEMPO REAL DE LOS 13 ACTIVOS EN BINANCE FUTURES (V8.4):")
+        print("\n📡 RADAR EN TIEMPO REAL DE LOS 12 ACTIVOS EN BINANCE FUTURES (V8.4.1):")
         for key in ("B1", "B2", "B3"):
             print(f"\n  [{key} — {state['engines'][key]['motor_id']}]")
             for d in scan_result["diagnostics"][key]:
@@ -849,7 +859,7 @@ def _send_tg_message(tok: str, chat_id: str, text: str):
 
 def _build_demo_telegram_text(state: Dict) -> str:
     lines = [
-        "🏦 *PORTAFOLIO DEMO TRIFECTA V8.4 (CARTERA PROPIA)*",
+        "🏦 *PORTAFOLIO DEMO TRIFECTA V8.4.1 (CARTERA PROPIA)*",
         f"🕒 `{state['last_updated']}` | Escaneos: `{state.get('scans_completed', 0)}` | Régimen: *{state.get('global_regime', 'NORMAL')}*\n"
     ]
     tot_init, tot_eq = 0.0, 0.0
@@ -935,7 +945,7 @@ def process_pending_telegram_commands(offset_holder: List[int]):
 
             cmd = text.split()[0].lower().split("@")[0]
             if cmd in ("/demo", "/status", "/positions", "/pnl", "/balance"):
-                _send_tg_message(tok, chat_id, "📡 *Actualizando precios en vivo de los 13 activos en Binance Futures (V8.4)...*")
+                _send_tg_message(tok, chat_id, "📡 *Actualizando precios en vivo de los 12 activos en Binance Futures (V8.4.1)...*")
                 st = load_state()
                 run_live_scan(st)
                 _send_tg_message(tok, chat_id, _build_demo_telegram_text(st))

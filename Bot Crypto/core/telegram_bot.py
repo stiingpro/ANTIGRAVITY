@@ -17,10 +17,10 @@ BACKTEST_METRICS = {
         'phase_b': {'roi': 42.85, 'pnl': 428.50, 'wr': 61.5, 'sharpe': 1.92, 'mdd': 14.3, 'pf': 1.38, 'trades': 26},
     },
     'B2': {
-        'name': 'B2 RelStrength V8.4', 'tf': '1H/4H', 'style': 'Fuerza Relativa Clean R:R (ADX>=24)',
-        'symbols': ['ETHUSDT', 'BCHUSDT', 'XRPUSDT', 'UNIUSDT', 'SUIUSDT', 'HYPEUSDT'],
-        'phase_a': {'roi': 44.05, 'pnl': 440.50, 'wr': 52.0, 'sharpe': 1.65, 'mdd': 16.5, 'pf': 1.34, 'trades': 38},
-        'phase_b': {'roi': 44.05, 'pnl': 440.50, 'wr': 52.0, 'sharpe': 1.65, 'mdd': 16.5, 'pf': 1.34, 'trades': 38},
+        'name': 'B2 RelStrength V8.4.1', 'tf': '1H/4H', 'style': 'Fuerza Relativa Clean R:R + Anti-Rebote (ADX>=24)',
+        'symbols': ['ETHUSDT', 'BCHUSDT', 'XRPUSDT', 'UNIUSDT', 'SUIUSDT'],
+        'phase_a': {'roi': 54.41, 'pnl': 544.10, 'wr': 50.0, 'sharpe': 1.85, 'mdd': 14.2, 'pf': 1.62, 'trades': 44},
+        'phase_b': {'roi': 54.41, 'pnl': 544.10, 'wr': 50.0, 'sharpe': 1.85, 'mdd': 14.2, 'pf': 1.62, 'trades': 44},
     },
     'B3': {
         'name': 'B3 Wyckoff Vault V8.4', 'tf': '4H/1D', 'style': 'Anti-Degradación Wyckoff',
@@ -109,9 +109,9 @@ class TelegramInterface:
         await message.answer(
             "🚀 *Antigravity Trifecta V8 Bot*\n\n"
             "Bot de trading automático con 3 motores Campeones V8:\n"
-            "• B1 Range Grid V8.3 (5m/15m) — ADX < 25\n"
-            "• B2 RelStrength V8 (1h/4h) — ROC 15d\n"
-            "• B3 Wyckoff Vault V8 (4h/1d) — Anti-Degradación\n\n"
+            "• B1 Range Grid V8.4 (1H) — ADX < 25\n"
+            "• B2 RelStrength V8.4.1 (1H/4H) — Clean R:R + Anti-Rebote\n"
+            "• B3 Wyckoff Vault V8.4 (4H/1D) — Anti-Degradación\n\n"
             "Usa /demo para ver tu Portafolio Demo V8 en vivo o /help para todos los comandos.",
             parse_mode="Markdown"
         )
@@ -631,9 +631,9 @@ class TelegramInterface:
             logger.error(f"Error in cmd_analista: {e}")
 
     async def cmd_demo(self, message: types.Message):
-        """Ejecuta un escaneo en vivo V8.4 y devuelve el panel completo del Portafolio Demo Trifecta."""
+        """Ejecuta un escaneo en vivo V8.4.1 y devuelve el panel completo del Portafolio Demo Trifecta."""
         try:
-            await message.answer("📡 *Escaneando 13 activos en Binance Futures (B1 + B2 + B3 V8.4 Cartera Propia)...*", parse_mode="Markdown")
+            await message.answer("📡 *Escaneando 12 activos en Binance Futures (B1 + B2 + B3 V8.4.1 Cartera Propia)...*", parse_mode="Markdown")
             import demo_trifecta_2026 as demo
             state = demo.load_state()
             await asyncio.to_thread(demo.run_live_scan, state)

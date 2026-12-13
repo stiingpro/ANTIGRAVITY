@@ -139,6 +139,12 @@ class B2Strategy:
         macro_bullish = (price_4h > ema50_4h and price_4h > ema200_4h)
         macro_bearish = (price_4h < ema50_4h and price_4h < ema200_4h)
         macro_dist_pct = abs(price_4h - ema200_4h) / ema200_4h * 100 if ema200_4h > 0 else 0
+
+        # V8.4.1: Filtro Anti-Rebote Post-Capitulación y confirmación de pendiente EMA20(4H)
+        ema20_4h_prev3 = self._ema(closes_4h[:-3], 20) if len(closes_4h) >= 25 else ema20_4h
+        low_7d = min(lows_4h[-42:]) if len(lows_4h) >= 42 else min(lows_4h)
+        rebound_from_7d_low_pct = ((price_4h / low_7d) - 1.0) * 100.0 if low_7d > 0 else 0.0
+        post_capitulation_bounce = (rebound_from_7d_low_pct >= 11.0) or (ema20_4h > ema20_4h_prev3)
         
         # ========== V8: SELECCIÓN DINÁMICA DE PARAMS ==========
         regime = self.BULL_PARAMS if macro_bullish else self.BEAR_PARAMS
@@ -187,7 +193,7 @@ class B2Strategy:
         long_score = 0.0
         long_reasons = []
         
-        if macro_bullish and roc_15d > 4.0 and (-2.5 < roc_2d < 10.0):
+        if macro_bullish and roc_15d > 4.0 and (-2.5 < roc_2d < 10.0) and ema20_4h >= ema20_4h_prev3:
             if bullish_cross:
                 long_score += 0.35
                 long_reasons.append("EMA20x50↑")
@@ -221,7 +227,7 @@ class B2Strategy:
         # V8.3/V8.4 Filtro Anti-Short-Squeeze: si ya cayó <= -22% en 15d y RSI(1H) < 34, o cayó > 10% en 48h, no abrir SHORT tardío
         late_crash_exhaustion = (roc_15d <= -22.0 and rsi < 34.0)
         
-        if macro_bearish and roc_15d < -6.0 and (-10.0 < roc_2d < 2.0) and not late_crash_exhaustion:
+        if macro_bearish and roc_15d < -6.0 and (-10.0 < roc_2d < 2.0) and not late_crash_exhaustion and not post_capitulation_bounce:
             if bearish_cross:
                 short_score += 0.35
                 short_reasons.append("EMA20x50↓")

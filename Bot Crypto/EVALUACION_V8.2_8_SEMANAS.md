@@ -59,4 +59,33 @@ Documento de auditoría actualizado el **20-nov-2026** tras superar las 30 opera
   - **B2 (`$1,350` base):** `$1,259.37` (`-6.71%` | `-$90.63`)
   - **B3 (`$1,350` base):** `$1,201.78` (`-10.98%` / `-10.33%` | `-$148.22`)
 
+---
+
+## 4. Auditoría Intermedia V8.4 (02-dic al 13-dic-2026) y Ajuste V8.4.1
+
+### Desempeño de Etapa 3 — V8.4 en Capitulación + Rebote (11 días)
+- **Mercado (Benchmark):** Bitcoin cayó **`-19.61%`** (`$59,574` -> mínimo `$40,797` el 05-dic -> `$47,889` actual, `RSI 1W = 28.3`).
+- **Resultado Walk-Forward V8.4 (los 3 motores positivos):** **`$2,726.88 -> $2,843.93` (`+$117.05 USD` | `+4.29%` en etapa | `-5.20%` total | `+23.9 pts` alpha vs BTC)**
+  - **B1 (`$300` base, `1H`):** `$265.73 -> $275.09` (**`+$9.36` / `+3.52%`** en etapa; `3W/3L`, `AvgW +$4.53` vs `AvgL -$2.50`).
+  - **B2 (`$1,350` base, `Clean R:R`):** `$1,259.37 -> $1,350.63` (**`+$91.26` / `+7.25%`** en etapa; R:R corregido de `0.22:1` a **`2.49:1`**, `AvgW +$47.64` vs `AvgL -$19.11`). Capturó los TPs del crash 05-dic (`SUI +$77.14`, `BCH +$75.12`, `ETH +$67.44`) y cedió `-$114` en shorts tardíos tras el rebote (09–13 dic).
+  - **B3 (`$1,350` base, `Wyckoff + Escudo BEAR`):** `$1,201.78 -> $1,218.21` (**`+$16.43` / `+1.37%`** en etapa; `5W/3L`, ganancia en `PAXGUSDT +$19.27` y `BTCUSDT +$5.48`).
+- **Auditoría Real Binance Demo Testnet (02-dic al 13-dic):**
+  - Balance `$4,069.41 USDT` (`$4,146.67` con flotante). Comisiones reducidas a la mitad (`-$12.69` vs `-$25.70` en V8.3).
+  - Pares ganadores B2: `BCHUSDT +$47.75`, `XRPUSDT +$32.43`, `UNIUSDT +$22.58`, `ETHUSDT +$16.48` (**`+$119.24`** combinados).
+  - Lastre único detectado: **`HYPEUSDT -$86.05`** (5 Stop Loss consecutivos por comportamiento idiosincrático no correlacionado).
+
+### Mejoras Quirúrgicas Aplicadas en V8.4.1 (13-dic-2026)
+1. **Retiro de `HYPEUSDT` en Motor B2:** Cartera pasa de 13 a **12 activos** (B2 queda con `ETHUSDT`, `BCHUSDT`, `XRPUSDT`, `UNIUSDT`, `SUIUSDT`). Mejora histórica en backtest 51 días de `+32.32%` a `+54.41%` en B2.
+2. **Filtro Anti-Rebote Post-Capitulación + Pendiente `EMA20(4H)` en B2 (`engines/b2_resilience/strategy.py`):**
+   - Bloquea nuevos `SHORT` cuando el activo ya rebotó **`>= +11%`** desde su mínimo de 7 días o cuando su **`EMA20(4H)`** gira al alza respecto a hace 3 velas (`12h`).
+   - Para `LONG`, exige `ema20_4h >= ema20_4h_prev3` para no comprar techos girando a la baja.
+3. **Motores B1 y B3 intactos:** Sin cambios en reglas ni activos.
+
+### Línea Base Oficial V8.4.1 al 13-dic-2026 (Honesta, sin PnL retroactivo inventado)
+- **Equity Total Portafolio al inicio de V8.4.1:** **`$2,843.93 / $3,000.00` (`-5.20%` ROI | `-$156.07 USD`)**
+  - **B1 (`$300` base):** `$275.09` (`-8.30%` | `-$24.91`)
+  - **B2 (`$1,350` base):** `$1,350.63` (`+0.05%` | `+$0.63`)
+  - **B3 (`$1,350` base):** `$1,218.21` (`-9.76%` | `-$131.79`)
+
+
 

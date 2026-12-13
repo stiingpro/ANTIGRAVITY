@@ -78,10 +78,10 @@ class B2ResilienceEngine:
     
     CONFIG = {
         'motor_id': 'B2_REL_STRENGTH_V8',
-        'version': '8.4',
+        'version': '8.4.1',
         
-        # Activos exclusivos B2 V8.4: 6 criptos 100% TRADING en Testnet y Mainnet (sin gaps TradFi ni latigazos)
-        'symbols': ['ETHUSDT', 'BCHUSDT', 'XRPUSDT', 'UNIUSDT', 'SUIUSDT', 'HYPEUSDT'],
+        # Activos exclusivos B2 V8.4.1: 5 criptos de tendencia pura (sale HYPEUSDT por latigazos incompatibles)
+        'symbols': ['ETHUSDT', 'BCHUSDT', 'XRPUSDT', 'UNIUSDT', 'SUIUSDT'],
         'symbol': 'ETHUSDT',  # Default para display
         
         # Timeframes
