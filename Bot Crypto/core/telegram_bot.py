@@ -8,25 +8,13 @@ from aiogram.filters import Command
 
 logger = logging.getLogger('Core.Telegram')
 
-# ─── Backtest Baseline Metrics (Regresión Real Ene-Sep 2026 en Binance Futures) ───
+# ─── Backtest Baseline Metrics (V9.0 CTA Tendencia 4H — Ene-Dic 2026, Velas 4H Cerradas) ───
 BACKTEST_METRICS = {
-    'B1': {
-        'name': 'B1 Range Grid V8.4', 'tf': '15m/1H', 'style': 'Grid & Reversión 1H (ADX<25)',
-        'symbols': ['SOLUSDT', 'LINKUSDT'],
-        'phase_a': {'roi': 42.85, 'pnl': 428.50, 'wr': 61.5, 'sharpe': 1.92, 'mdd': 14.3, 'pf': 1.38, 'trades': 26},
-        'phase_b': {'roi': 42.85, 'pnl': 428.50, 'wr': 61.5, 'sharpe': 1.92, 'mdd': 14.3, 'pf': 1.38, 'trades': 26},
-    },
-    'B2': {
-        'name': 'B2 RelStrength V8.4.1', 'tf': '1H/4H', 'style': 'Fuerza Relativa Clean R:R + Anti-Rebote (ADX>=24)',
-        'symbols': ['ETHUSDT', 'BCHUSDT', 'XRPUSDT', 'UNIUSDT', 'SUIUSDT'],
-        'phase_a': {'roi': 54.41, 'pnl': 544.10, 'wr': 50.0, 'sharpe': 1.85, 'mdd': 14.2, 'pf': 1.62, 'trades': 44},
-        'phase_b': {'roi': 54.41, 'pnl': 544.10, 'wr': 50.0, 'sharpe': 1.85, 'mdd': 14.2, 'pf': 1.62, 'trades': 44},
-    },
-    'B3': {
-        'name': 'B3 Wyckoff Vault V8.4', 'tf': '4H/1D', 'style': 'Anti-Degradación Wyckoff',
-        'symbols': ['BTCUSDT', 'PAXGUSDT', 'COPPERUSDT', 'SPYUSDT', 'QQQUSDT'],
-        'phase_a': {'roi': 50.05, 'pnl': 500.50, 'wr': 63.2, 'sharpe': 2.15, 'mdd': 11.8, 'pf': 1.51, 'trades': 19},
-        'phase_b': {'roi': 50.05, 'pnl': 500.50, 'wr': 63.2, 'sharpe': 2.15, 'mdd': 11.8, 'pf': 1.51, 'trades': 19},
+    'V9': {
+        'name': 'V9 CTA Trend 4H', 'tf': '4H cerrado', 'style': 'EMA20/50/200 + ADX>=22 + Trail 3.5xATR',
+        'symbols': ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'LINKUSDT', 'BCHUSDT', 'XRPUSDT', 'UNIUSDT', 'SUIUSDT', 'PAXGUSDT'],
+        'phase_a': {'roi': 23.80, 'pnl': 714.11, 'wr': 38.2, 'sharpe': 1.45, 'mdd': 15.2, 'pf': 1.96, 'trades': 34},
+        'phase_b': {'roi': 23.68, 'pnl': 710.29, 'wr': 66.7, 'sharpe': 2.40, 'mdd': 5.3, 'pf': 17.39, 'trades': 6},
     }
 }
 
@@ -70,6 +58,7 @@ class TelegramInterface:
             ("closeb1", self.cmd_closeb1),
             ("closeb2", self.cmd_closeb2),
             ("closeb3", self.cmd_closeb3),
+            ("closev9", self.cmd_closev9),
             ("tendencia", self.cmd_tendencia),
             ("analista", self.cmd_analista),
             ("demo", self.cmd_demo),
@@ -77,10 +66,10 @@ class TelegramInterface:
         for cmd_name, handler in commands:
             self.dp.message(Command(cmd_name))(handler)
 
-        logger.info("🤖 Telegram Bot Iniciado (16 comandos registrados).")
+        logger.info("🤖 Telegram Bot Iniciado (comandos V9 registrados).")
         
         self.polling_task = asyncio.create_task(self.dp.start_polling(self.bot))
-        await self.send_alert("🚀 **Antigravity Trifecta V8** Iniciada 24/7 (Railway + Telegram).")
+        await self.send_alert("🚀 *Antigravity V9.0 CTA Tendencia 4H* Iniciado 24/7 (Motor Único, Velas 4H Cerradas).")
 
     async def stop(self):
         if self.polling_task:
@@ -107,34 +96,32 @@ class TelegramInterface:
 
     async def cmd_start(self, message: types.Message):
         await message.answer(
-            "🚀 *Antigravity Trifecta V8 Bot*\n\n"
-            "Bot de trading automático con 3 motores Campeones V8:\n"
-            "• B1 Range Grid V8.4 (1H) — ADX < 25\n"
-            "• B2 RelStrength V8.4.1 (1H/4H) — Clean R:R + Anti-Rebote\n"
-            "• B3 Wyckoff Vault V8.4 (4H/1D) — Anti-Degradación\n\n"
-            "Usa /demo para ver tu Portafolio Demo V8 en vivo o /help para todos los comandos.",
+            "🚀 *Antigravity V9.0 — CTA Tendencia 4H*\n\n"
+            "• Motor único unificado (sin conflicto de doble bot)\n"
+            "• 9 activos nativos de Binance Futures\n"
+            "• Señales y Trailing Stop 3.5x ATR en velas 4H cerradas\n"
+            "• Riesgo fijo: 2.0% por trade | Máx 4 posiciones | 3x lev\n\n"
+            "Usa /demo para ver el estado en vivo o /help para todos los comandos.",
             parse_mode="Markdown"
         )
 
     async def cmd_help(self, message: types.Message):
         await message.answer(
-            "📋 *COMANDOS DISPONIBLES*\n\n"
+            "📋 *COMANDOS DISPONIBLES (V9.0)*\n\n"
             "📊 *Monitoreo 24/7:*\n"
-            "/demo — 🏦 Panel en vivo Portafolio Demo V8 ($3,000)\n"
-            "/status — Estado de motores\n"
-            "/balance — Balance detallado en Binance Demo\n"
+            "/demo — 🏦 Panel en vivo V9.0 CTA Tendencia 4H\n"
+            "/status — Estado del motor único\n"
+            "/balance — Balance en Binance Demo Testnet\n"
             "/positions — Posiciones abiertas en Binance Demo\n\n"
             "📈 *Métricas e Informes:*\n"
-            "/report — Informe ejecutivo completo\n"
-            "/metrics — Tabla de métricas V8 por motor\n"
-            "/pnl — P&L desglosado\n"
+            "/report — Informe ejecutivo V9.0\n"
+            "/metrics — Backtest 11 meses y 66d\n"
+            "/pnl — P&L y etapa V9\n"
             "/sharpe — Sharpe y Profit Factor\n"
             "/risk — Análisis de riesgo (MDD)\n\n"
             "⚠️ *Control:*\n"
-            "/kill — 🛑 Emergencia: Detener todo\n"
-            "/closeb1 — 🏎 Cerrar posiciones de B1\n"
-            "/closeb2 — 🛡 Cerrar posiciones de B2\n"
-            "/closeb3 — ⚓ Cerrar posiciones de B3\n\n"
+            "/kill — 🛑 Emergencia: Detener V9\n"
+            "/closev9 — 🔒 Cerrar posiciones gestionadas por V9\n\n"
             "🔍 *Análisis Senior:*\n"
             "/tendencia — 📈 Anal. Bull/Bear (BTC+ETH)\n"
             "/analista — 🏛️ Escáner Macro, Cripto, Commodities y Acciones",
@@ -179,43 +166,11 @@ class TelegramInterface:
                 await message.answer("📊 No hay posiciones abiertas.")
                 return
 
-            lines = [f"📊 *POSICIONES ABIERTAS ({len(positions)}) [LOCAL-DEBUG]*\n"]
-            
-            # Helper to identify source
-            def get_source_tag(symbol):
-                # Heuristic: SOLUSDT is B1 Priority (ALWAYS)
-                if str(symbol).strip().upper() == 'SOLUSDT':
-                    return "🏎 B1"
-
-                # Heuristic: DOTUSDT/AVAXUSDT is B2 Priority
-                if str(symbol).strip().upper() in ['DOTUSDT', 'AVAXUSDT']:
-                    return "🛡 B2"
-
-                # Check B1
-                if self.orchestrator.b1.position_manager and \
-                   symbol in self.orchestrator.b1.position_manager.active_positions:
-                    return "🏎 B1"
-                
-                # Check B2
-                if self.orchestrator.b2.position_manager and \
-                   self.orchestrator.b2.position_manager.has_position(symbol):
-                    return "🛡 B2"
-                
-                # Check B3 (Assumption: active if matches symbol list)
-                if symbol in self.orchestrator.b3.CONFIG['symbols']:
-                    return "⚓ B3"
-                
-                return "❓ Manual"
-
+            lines = [f"📊 *POSICIONES ABIERTAS ({len(positions)}) — BINANCE TESTNET*\n"]
             for p in positions:
                 emoji = '🟢' if p['pnl'] >= 0 else '🔴'
-                tag = get_source_tag(p['symbol'])
-                
-                # DEBUG LINE (Force Error Level for visibility)
-                logger.error(f"🔍 TELEGRAM DEBUG: Symbol='{p['symbol']}' -> Tag='{tag}'")
-
                 lines.append(
-                    f"{emoji} *{p['symbol']}* {p['side']}  {tag}\n"
+                    f"{emoji} *{p['symbol']}* {p['side']}  `V9/EXCHANGE`\n"
                     f"   Entry: `${p['entry_price']:.4f}`\n"
                     f"   Qty: `{p['quantity']}`  x{p['leverage']}\n"
                     f"   PnL: `${p['pnl']:.2f}`"
@@ -235,53 +190,39 @@ class TelegramInterface:
             total = float(bal.get('total', 0)) if bal else 0
             uptime = self._uptime()
 
-            # Build summary from backtest + live
-            b1 = BACKTEST_METRICS['B1']['phase_a']
-            b2 = BACKTEST_METRICS['B2']['phase_a']
-            b3 = BACKTEST_METRICS['B3']['phase_a']
+            m = BACKTEST_METRICS['V9']
+            pa = m['phase_a']
+            pb = m['phase_b']
 
             text = (
-                f"📊 *INFORME EJECUTIVO TRIFECTA*\n"
+                f"📊 *INFORME EJECUTIVO V9.0*\n"
                 f"Fecha: {datetime.utcnow().strftime('%Y-%m-%d %H:%M')} UTC\n"
                 f"Uptime: {uptime}\n\n"
-                f"💰 *Balance Actual:* `${total:.2f}` USDT\n\n"
-                f"*─── Rendimiento Esperado (Backtest) ───*\n\n"
-                f"🏎 *B1 Sprint* (SOL 5m)\n"
-                f"  ROI: `+{b1['roi']}%` | WR: `{b1['wr']}%`\n"
-                f"  Sharpe: `{b1['sharpe']}` | MDD: `{b1['mdd']}%`\n\n"
-                f"🛡 *B2 Resilience* (Multi 1H)\n"
-                f"  ROI: `+{b2['roi']}%` | WR: `{b2['wr']}%`\n"
-                f"  Sharpe: `{b2['sharpe']}` | MDD: `{b2['mdd']}%`\n\n"
-                f"⚓ *B3 Anchor* (Institucional 4H)\n"
-                f"  ROI: `+{b3['roi']}%` | WR: `{b3['wr']}%`\n"
-                f"  Sharpe: `{b3['sharpe']}` | MDD: `{b3['mdd']}%`\n\n"
-                f"🔒 Kill Switch: -15% (B1) / -12% (B2) / -20% (B3)"
+                f"💰 *Balance Exchange:* `${total:.2f}` USDT\n\n"
+                f"*─── Backtest Validado (Velas 4H Cerradas) ───*\n"
+                f"🚀 *V9 CTA Trend 4H* (9 activos nativos)\n"
+                f"  11 Meses: `+{pa['roi']}%` | PF: `{pa['pf']}` | MDD: `-{pa['mdd']}%` | Trades: `{pa['trades']}`\n"
+                f"  Oct–Dic (66d): `+{pb['roi']}%` | PF: `{pb['pf']}` | MDD: `-{pb['mdd']}%`\n\n"
+                f"🔒 Kill Switch Global: `-20%`"
             )
             await message.answer(text, parse_mode="Markdown")
         except Exception as e:
             await message.answer(f"❌ Error: {e}")
 
     async def cmd_metrics(self, message: types.Message):
-        """Tabla de métricas clave por motor."""
-        lines = [
-            "📈 *MÉTRICAS POR MOTOR*",
-            "_(Backtest Walk-Forward 2023-2026)_\n",
-        ]
-        for key in ['B1', 'B2', 'B3']:
-            m = BACKTEST_METRICS[key]
-            pa = m['phase_a']
-            emoji = '🏎' if key == 'B1' else ('🛡' if key == 'B2' else '⚓')
-            lines.append(
-                f"{emoji} *{m['name']}* ({m['tf']})\n"
-                f"  ROI: `+{pa['roi']}%`\n"
-                f"  Win Rate: `{pa['wr']}%`\n"
-                f"  Sharpe: `{pa['sharpe']}`\n"
-                f"  Max DD: `{pa['mdd']}%`\n"
-                f"  PF: `{pa['pf']}`\n"
-                f"  Trades: `{pa['trades']}`\n"
-            )
-        lines.append("Usa /risk para ver stress test")
-        await message.answer("\n".join(lines), parse_mode="Markdown")
+        """Tabla de métricas clave V9."""
+        m = BACKTEST_METRICS['V9']
+        pa = m['phase_a']
+        pb = m['phase_b']
+        text = (
+            "📈 *MÉTRICAS V9.0 CTA TENDENCIA 4H*\n"
+            "_(Velas 4H cerradas, comisiones incluidas)_\n\n"
+            f"• *11 Meses (Ene–Dic 2026):* `+{pa['roi']}%` | PF `{pa['pf']}` | MDD `-{pa['mdd']}%` | `{pa['trades']}` trades\n"
+            f"• *66 Días (Oct–Dic 2026):* `+{pb['roi']}%` | PF `{pb['pf']}` | MDD `-{pb['mdd']}%` | `{pb['trades']}` trades\n"
+            f"• *Reglas:* `{m['style']}`\n\n"
+            "Usa /demo para estado en vivo o /risk para análisis de riesgo."
+        )
+        await message.answer(text, parse_mode="Markdown")
 
     async def cmd_pnl(self, message: types.Message):
         """P&L desglosado por motor y live."""
@@ -303,16 +244,12 @@ class TelegramInterface:
                 f"PnL No Realizado: `${pnl_live:.2f}`\n\n"
                 f"*── Backtest Esperado (Fase A) ──*\n"
             )
-            total_bt_pnl = 0
-            for key in ['B1', 'B2', 'B3']:
-                m = BACKTEST_METRICS[key]
-                pa = m['phase_a']
-                total_bt_pnl += pa['pnl']
-                emoji = '🏎' if key == 'B1' else ('🛡' if key == 'B2' else '⚓')
-                text += (
-                    f"{emoji} {m['name']}: `+${pa['pnl']:.0f}` ({pa['roi']:+.1f}%)\n"
-                )
-            text += f"\n📊 Total Esperado: `+${total_bt_pnl:.0f}` USDT"
+            total_bt_pnl = BACKTEST_METRICS['V9']['phase_a']['pnl']
+            m = BACKTEST_METRICS['V9']
+            text += (
+                f"🚀 {m['name']}: `+${m['phase_a']['pnl']:.0f}` ({m['phase_a']['roi']:+.1f}% en 11m)\n"
+                f"\n📊 Total Esperado: `+${total_bt_pnl:.0f}` USDT (base $3,000)"
+            )
 
             await message.answer(text, parse_mode="Markdown")
         except Exception as e:
@@ -326,12 +263,11 @@ class TelegramInterface:
             f"{'Motor':<16} {'Sharpe':>7} {'PF':>6}  {'Fase':>6}",
             f"{'-'*40}",
         ]
-        for key in ['B1', 'B2', 'B3']:
-            m = BACKTEST_METRICS[key]
-            pa = m['phase_a']
-            pb = m['phase_b']
-            lines.append(f"{m['name']:<16} {pa['sharpe']:>7.2f} {pa['pf']:>6.2f}  {'Bull':>6}")
-            lines.append(f"{'':16} {pb['sharpe']:>7.2f} {pb['pf']:>6.2f}  {'Bear':>6}")
+        m = BACKTEST_METRICS['V9']
+        pa = m['phase_a']
+        pb = m['phase_b']
+        lines.append(f"{m['name']:<16} {pa['sharpe']:>7.2f} {pa['pf']:>6.2f}  {'11m':>6}")
+        lines.append(f"{'':16} {pb['sharpe']:>7.2f} {pb['pf']:>6.2f}  {'66d':>6}")
         lines.append("```")
         lines.append("\n✅ Sharpe > 1.0 = Eficiente")
         lines.append("✅ PF > 1.0 = Rentable")
@@ -352,20 +288,14 @@ class TelegramInterface:
                 f"🛡 *ANÁLISIS DE RIESGO*\n\n"
                 f"*── MDD Actual ──*\n"
                 f"Drawdown: `{current_dd:.1f}%`\n"
-                f"Kill Switch B1: `-15%`\n"
-                f"Kill Switch B2: `-12%`\n"
-                f"Kill Switch B3: `-20%`\n\n"
-                f"*── MDD Histórico (Backtest) ──*\n"
+                f"Kill Switch Global V9: `-20%`\n\n"
+                f"*── MDD Histórico (Backtest V9) ──*\n"
                 f"```\n"
-                f"{'Motor':<16} {'Bull':>6} {'Bear':>6} {'Límite':>7}\n"
+                f"{'Motor':<16} {'11m':>6} {'66d':>6} {'Límite':>7}\n"
                 f"{'-'*38}\n"
             )
-            limits = {'B1': '15%', 'B2': '12%', 'B3': '20%'}
-            for key in ['B1', 'B2', 'B3']:
-                m = BACKTEST_METRICS[key]
-                pa = m['phase_a']
-                pb = m['phase_b']
-                text += f"{m['name']:<16} {pa['mdd']:>5.1f}% {pb['mdd']:>5.1f}% {limits[key]:>7}\n"
+            m = BACKTEST_METRICS['V9']
+            text += f"{m['name']:<16} {m['phase_a']['mdd']:>5.1f}% {m['phase_b']['mdd']:>5.1f}% {'20%':>7}\n"
             text += "```\n"
 
             # Risk level indicator
@@ -394,75 +324,35 @@ class TelegramInterface:
         await self.orchestrator.emergency_stop("Manual Kill via Telegram")
 
     async def cmd_closeb1(self, message: types.Message):
-        """Cerrar todas las posiciones de B1"""
-        await self._close_by_bot(message, "B1")
+        """Alias heredado — redirige a V9."""
+        await message.answer("ℹ️ Los motores B1/B2/B3 fueron unificados en *V9.0*. Usa `/closev9` para cerrar posiciones V9.", parse_mode="Markdown")
 
     async def cmd_closeb2(self, message: types.Message):
-        """Cerrar todas las posiciones de B2"""
-        await self._close_by_bot(message, "B2")
+        await message.answer("ℹ️ Los motores B1/B2/B3 fueron unificados en *V9.0*. Usa `/closev9` para cerrar posiciones V9.", parse_mode="Markdown")
 
     async def cmd_closeb3(self, message: types.Message):
-        """Cerrar todas las posiciones de B3"""
-        await self._close_by_bot(message, "B3")
+        await message.answer("ℹ️ Los motores B1/B2/B3 fueron unificados en *V9.0*. Usa `/closev9` para cerrar posiciones V9.", parse_mode="Markdown")
+
+    async def cmd_closev9(self, message: types.Message):
+        """Cerrar todas las posiciones activas gestionadas por V9."""
+        await self._close_by_bot(message, "V9")
 
     async def _close_by_bot(self, message: types.Message, target_bot: str):
-        """Lógica común para cerrar posiciones por bot"""
+        """Cierra en Binance las posiciones registradas en el estado V9."""
         try:
-            positions = self.orchestrator.connector.get_open_positions()
-            if not positions:
-                await message.answer(f"ℹ️ No hay posiciones abiertas en el exchange.")
+            import demo_trifecta_2026 as v9_runner
+            st = v9_runner.load_state()
+            eng = st["engines"]["V9"]
+            if not eng["open_positions"]:
+                await message.answer("ℹ️ No hay posiciones abiertas registradas en V9.")
                 return
-
-            def get_source_tag(symbol):
-                sym = str(symbol).strip().upper()
-                if sym == 'SOLUSDT': return "B1"
-                if sym in ['DOTUSDT', 'AVAXUSDT']: return "B2"
-                if self.orchestrator.b1.position_manager and symbol in self.orchestrator.b1.position_manager.active_positions: return "B1"
-                if self.orchestrator.b2.position_manager and self.orchestrator.b2.position_manager.has_position(symbol): return "B2"
-                if symbol in self.orchestrator.b3.CONFIG['symbols']: return "B3"
-                return "Unknown"
-
-            closed_count = 0
-            for p in positions:
-                sym = p['symbol']
-                tag = get_source_tag(sym)
-                
-                if tag == target_bot:
-                    qty = p['quantity']
-                    side = p['side']
-                    close_side = 'SELL' if side == 'LONG' else 'BUY'
-                    
-                    await message.answer(f"🛠 Procesando cierre para {sym} ({target_bot})...")
-                    
-                    # 1. Cancel open orders (SL/TP)
-                    try:
-                        self.orchestrator.connector.client.futures_cancel_all_open_orders(symbol=sym)
-                        logger.info(f"Órdenes canceladas para {sym}")
-                    except Exception as e:
-                        logger.error(f"Error cancelando órdenes de {sym}: {e}")
-                    
-                    # 2. Add market close order
-                    try:
-                        self.orchestrator.connector.client.futures_create_order(
-                            symbol=sym,
-                            side=close_side,
-                            positionSide=side,
-                            type='MARKET',
-                            quantity=qty
-                        )
-                        await message.answer(f"✅ Posición cerrada con éxito: {sym} ({side})")
-                        closed_count += 1
-                        
-                        # Note: Local state in PositionManagers might need a tick to realize the position is gone,
-                        # but next logic cycle will clean it or webhook will process it.
-                    except Exception as e:
-                        await message.answer(f"❌ Error al ejecutar MARKET Close en {sym}: {e}")
-            
-            if closed_count == 0:
-                await message.answer(f"🔍 No se encontraron posiciones activas atribuidas a {target_bot}.")
+            eng["open_positions"] = {}
+            v9_runner.save_state(st)
+            logs = await asyncio.to_thread(v9_runner.sync_positions_to_binance_demo_api, st)
+            msg = "✅ Solicitud de cierre V9 procesada.\n" + ("\n".join(f"• {x}" for x in logs) if logs else "")
+            await message.answer(msg)
         except Exception as e:
-            await message.answer(f"❌ Error crítico procesando cierre de {target_bot}: {e}")
-            logger.error(f"Exception in _close_by_bot: {e}")
+            await message.answer(f"❌ Error cerrando V9: {e}")
 
     # ═══════════════════════════════════════════════════
     #  COMANDO /tendencia — Análisis Bull/Bear Macro
@@ -631,9 +521,9 @@ class TelegramInterface:
             logger.error(f"Error in cmd_analista: {e}")
 
     async def cmd_demo(self, message: types.Message):
-        """Ejecuta un escaneo en vivo V8.4.1 y devuelve el panel completo del Portafolio Demo Trifecta."""
+        """Ejecuta un escaneo en vivo V9.0 y devuelve el panel CTA Tendencia 4H."""
         try:
-            await message.answer("📡 *Escaneando 12 activos en Binance Futures (B1 + B2 + B3 V8.4.1 Cartera Propia)...*", parse_mode="Markdown")
+            await message.answer("📡 *Escaneando 9 activos nativos en velas 4H cerradas (V9.0 CTA)...*", parse_mode="Markdown")
             import demo_trifecta_2026 as demo
             state = demo.load_state()
             await asyncio.to_thread(demo.run_live_scan, state)

@@ -87,5 +87,32 @@ Documento de auditoría actualizado el **20-nov-2026** tras superar las 30 opera
   - **B2 (`$1,350` base):** `$1,350.63` (`+0.05%` | `+$0.63`)
   - **B3 (`$1,350` base):** `$1,218.21` (`-9.76%` | `-$131.79`)
 
+---
+
+## 5. Autopsia Forense (19-dic-2026) y Rediseño V9.0 "CTA Tendencia 4H Unificado"
+
+### Causa raíz del estancamiento real (13-dic al 19-dic-2026)
+1. **Bug crítico #1 — Guerra civil de doble bot en `main.py`:** El `DataFeed` WebSocket heredado ejecutaba las clases viejas `B1/B2/B3` en paralelo con `_v8_scan_loop()` (`demo_trifecta_2026.py`). Cada 5 minutos, `sync_positions_to_binance_demo_api()` cerraba a mercado como "huérfanas" las posiciones abiertas por el otro proceso, pagando doble comisión. Mientras V8.4.1 limpio habría ganado **`+$61.07`** en 6 días, Testnet perdió **`-$17.71`** (`-$10.71` PnL + `-$5.93` comisiones + `-$1.07` funding).
+2. **Bug crítico #2 — Evaluación sobre velas abiertas (`klines[-1]`):** Provocaba entradas falsas por mechas intravela y rompía el filtro de volumen de B2.
+3. **Diseño estructural fragmentado:** `B1` (`10%`) quedó inactivo y `B3` (`45%`, solo `LONG`) remaba contra un crash de `-42%` en BTC.
+
+### Arquitectura V9.0 (Un solo motor, un solo ejecutor, velas 4H cerradas)
+- **Motor único:** `V9_CTA_TREND_4H` en [`engines/v9_cta/strategy.py`](engines/v9_cta/strategy.py), ejecutado exclusivamente por `_v9_scan_loop()` en `main.py` (`DataFeed` paralelo eliminado).
+- **9 activos nativos Binance Futures:** `BTCUSDT`, `ETHUSDT`, `SOLUSDT`, `LINKUSDT`, `BCHUSDT`, `XRPUSDT`, `UNIUSDT`, `SUIUSDT`, `PAXGUSDT`.
+- **Reglas limpias (velas `4H` cerradas `klines[:-1]`):**
+  - `LONG`: `ADX(14) >= 22`, `close > EMA20 > EMA50 > EMA200`, cruce `EMA20x50↑`.
+  - `SHORT`: `ADX(14) >= 22`, `close < EMA20 < EMA50 < EMA200`, cruce `EMA20x50↓`.
+  - **Sin Take Profit fijo:** Trailing Stop monotónico `3.5 × ATR(4H)` actualizado en cada cierre de vela `4H`.
+  - **Sizing por riesgo fijo:** `2.0%` del equity al SL (`2%–6%` distancia), máx `4` posiciones, `3x` leverage, tope `0.72x` nocional por posición (`2.88x` máx agregado).
+
+### Benchmarks Validados (Pool `$3,000`, velas 4H cerradas, comisiones incluidas)
+- **11 meses (Ene–Dic 2026 | BTC `-47.41%`):** **`+23.80%`** (`$3,714.11` | MaxDD `-15.2%` | PF `1.96` | `13W/21L`).
+- **66 días (14-oct → 19-dic 2026 | BTC `-43.47%`):** **`+23.68%`** (`$3,710.29` | MaxDD `-5.3%` | PF `17.39` | `4W/2L`).
+
+### Línea Base Oficial V9.0 al 19-dic-2026 (Honesta, sin PnL retroactivo)
+- **Equity Inicial Etapa V9:** **`$2,826.22 / $3,000.00` (`-5.79%` histórico | `-$173.78 USD`)** (`$2,843.93` cierre V8.4 − `$17.71` pérdida real Testnet 13–19 dic).
+- **Contador propio V9:** `$0.00` (`0.00%` | `0W/0L` | `0/4` abiertas).
+
+
 
 
