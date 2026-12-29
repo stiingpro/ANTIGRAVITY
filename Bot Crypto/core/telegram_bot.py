@@ -61,6 +61,7 @@ class TelegramInterface:
             ("closev9", self.cmd_closev9),
             ("tendencia", self.cmd_tendencia),
             ("analista", self.cmd_analista),
+            ("quant", self.cmd_quant),
             ("demo", self.cmd_demo),
         ]
         for cmd_name, handler in commands:
@@ -124,7 +125,8 @@ class TelegramInterface:
             "/closev9 — 🔒 Cerrar posiciones gestionadas por V9\n\n"
             "🔍 *Análisis Senior:*\n"
             "/tendencia — 📈 Anal. Bull/Bear (BTC+ETH)\n"
-            "/analista — 🏛️ Escáner Macro, Cripto, Commodities y Acciones",
+            "/analista — 🏛️ Escáner Macro, Cripto, Commodities y Acciones\n"
+            "/quant — 🧠 Quant Desk Pro $0 (Derivados, CVD, POC, Carry, Pairs, Audit)",
             parse_mode="Markdown"
         )
 
@@ -519,6 +521,20 @@ class TelegramInterface:
         except Exception as e:
             await message.answer(f"❌ Error en Analista Senior: {e}")
             logger.error(f"Error in cmd_analista: {e}")
+
+    async def cmd_quant(self, message: types.Message):
+        """Ejecuta el escáner Quant Desk Pro ($0) en modo solo-lectura."""
+        try:
+            await message.answer("🧠 *Ejecutando Quant Desk Pro ($0)...*\n_(Derivados, CVD, Volume Profile, Carry, Pairs, Macro y Reconciliación)_", parse_mode="Markdown")
+            from core.quant_intelligence import generate_telegram_quant_report
+            report = await asyncio.to_thread(generate_telegram_quant_report)
+            try:
+                await message.answer(report, parse_mode="Markdown")
+            except Exception:
+                await message.answer(report.replace("*", "").replace("_", "").replace("`", ""))
+        except Exception as e:
+            await message.answer(f"❌ Error en /quant: {e}")
+            logger.error(f"Error in cmd_quant: {e}")
 
     async def cmd_demo(self, message: types.Message):
         """Ejecuta un escaneo en vivo V9.0 y devuelve el panel CTA Tendencia 4H."""

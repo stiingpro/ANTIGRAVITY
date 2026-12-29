@@ -113,6 +113,39 @@ Documento de auditoría actualizado el **20-nov-2026** tras superar las 30 opera
 - **Equity Inicial Etapa V9:** **`$2,826.22 / $3,000.00` (`-5.79%` histórico | `-$173.78 USD`)** (`$2,843.93` cierre V8.4 − `$17.71` pérdida real Testnet 13–19 dic).
 - **Contador propio V9:** `$0.00` (`0.00%` | `0W/0L` | `0/4` abiertas).
 
+---
+
+## 6. Congelamiento V9.0 (60 días: 29-dic-2026 → 27-feb-2027) y Quant Desk Pro ($0)
+
+### Estado Vivo Confirmado al 29-dic-2026 (Día 10 de V9.0)
+- **Paridad verificada (`PARIDAD_OK`):** Railway opera `commit 8c77faa` (`status: running`). Sin bug de doble bot; comisiones en 10 días: `-$1.20` (vs `-$12` a `-$26` previos).
+- **Posición abierta en vivo:** `XRPUSDT SHORT @ $0.7725` (`+$23.88` en Testnet vs `+$23.73` en modelo teórico, diferencia `$0.15`).
+- **Trades cerrados etapa V9:** `SUIUSDT SHORT` SL `-$58.13` (respetó ~`2.0%` de riesgo). Neto realizado 10d: `-$59.46` (`-$58.13` PnL + `-$1.20` comis + `-$0.13` funding).
+
+### Validación Multi-Año Real V9.0 (2022–2026 | Taker + Slippage `0.12%` RT | `195` trades)
+- **2022 (Bear Crash):** `-5.3%` (BTC `-62.2%` | Alpha `+56.9 pts` | PF `0.87`)
+- **2023 (Recuperación):** **`+48.6%`** (PF `1.98` | Sharpe `1.44`)
+- **2024 (Bull + Halving):** **`+20.6%`** (PF `1.53` | Sharpe `0.82`)
+- **2025 (Lateral):** `-6.0%` (BTC `-6.6%` | PF `0.80` | `15%` sem `+`)
+- **2026 (Ene–Dic):** **`+34.5%`** (BTC `-45.0%` | Alpha `+79.5 pts` | PF `2.11`)
+- **COMPLETO (2022–2026):** **`$6,338` (`+111.3%`)** vs BTC **`+10.3%`** (**`+100.9 pts` alpha** | PF `1.46` | MaxDD `-32.0%` | Sharpe `0.69` | `26%` sem `+`).
+- **Ahorro Maker/Limit (`0.04%` RT):** `$6,711 (+123.71%)` → **`+$372.91` (`+12.43 pts`)** extra.
+
+### Capacidades Quant Desk Pro ($0) Instaladas (solo-lectura, sin alterar V9.0)
+- [`.agents/skills/quant-desk-pro/SKILL.md`](.agents/skills/quant-desk-pro/SKILL.md): protocolo permanente.
+- [`core/quant_intelligence.py`](core/quant_intelligence.py): flujo de derivados Binance (OI, Funding APR, Top L/S, Taker Ratio), indicadores Pro (`CVD`, `Volume Profile POC/VA`, `Squeeze`), Carry/Pairs Trading, filtro macro/liquidez y reconciliación Vivo vs Modelo.
+- [`backtest_multiyear.py`](backtest_multiyear.py): laboratorio multi-año 2022–2026 + comparativa Maker vs Taker.
+- Comando `/quant` preparado en [`core/telegram_bot.py`](core/telegram_bot.py) *(pendiente de push tras cierre de la ventana de 60 días para no reiniciar Railway).*
+
+### Compromiso de Congelamiento (Sin cambios de código ni `git push` hasta el 27-feb-2027)
+- **Ventana:** `29-dic-2026` → **`27-feb-2027` (60 días / fines de febrero)**.
+- **KPIs para evaluar luz verde a capital real y eventual 2ª pierna descorrelacionada + Maker:**
+  1. Muestra mínima: **`>= 15–20` trades cerrados** en vivo en V9.0 sin modificar reglas.
+  2. Ejecución: mantener **`PARIDAD_OK`** Vivo vs Modelo.
+  3. Desempeño: **`PF vivo >= 1.4`** y **`MaxDD vivo <= 15%`**.
+  4. Decisión al 27-feb: evaluar incorporar **2ª pierna descorrelacionada** (Carry / Pairs Trading) + **órdenes Maker/Limit Post-Only** y activar `/quant` en Railway.
+
+
 
 
 
