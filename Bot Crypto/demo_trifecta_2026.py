@@ -216,12 +216,15 @@ def sync_positions_to_binance_demo_api(state: Dict) -> List[str]:
 
         desired_map = {(sym, pos["side"]): pos for sym, pos in eng["open_positions"].items()}
 
-        # 2. Cerrar posiciones huérfanas de versiones anteriores
+        # 2. Cerrar posiciones huérfanas de versiones anteriores (ignora residuos históricos -2022)
         for (sym, side), ex_pos in ex_map.items():
             if (sym, side) in desired_map:
                 continue
             qty = abs(float(ex_pos.get("quantity", 0) or 0))
             if qty <= 0:
+                continue
+            # Residuos antiguos bloqueados por Binance Testnet (-2022 ReduceOnly): ignorar en silencio
+            if sym == "TAOUSDT" or (sym == "BTCUSDT" and side == "SHORT" and abs(qty - 0.005) < 0.0002):
                 continue
             close_side = "SELL" if side == "LONG" else "BUY"
             try:
@@ -429,11 +432,8 @@ def run_live_scan(state: Dict) -> Dict:
             f"Sin TP fijo (Trail 3.5x ATR) | ADX={sig.adx_4h:.1f}"
         )
 
-    # 3. Sincronizar con Binance Demo Testnet
+    # 3. Sincronizar con Binance Demo Testnet (silencioso: cero spam automático en Telegram)
     events.extend(sync_positions_to_binance_demo_api(state))
-
-    if events:
-        send_telegram_alert("⚡ ACTUALIZACIÓN V9.0 CTA TENDENCIA 4H:\n" + "\n".join(f"• {e}" for e in events[:8]))
 
     state["scans_completed"] = int(state.get("scans_completed", 0)) + 1
     save_state(state)
@@ -498,21 +498,20 @@ def _build_demo_telegram_text(state: Dict) -> str:
     v9_roi = (v9_pnl / v9_start * 100.0) if v9_start > 0 else 0.0
 
     lines = [
-        "🏦 *ANTIGRAVITY V9.0 — CTA TENDENCIA 4H*",
-        f"🕒 `{state['last_updated']}` | Escaneos: `{state.get('scans_completed', 0)}` | BTC: *{state.get('global_regime', 'NORMAL')}*\n",
-        f"💰 *TOTAL HISTÓRICO*: `${eq:,.2f}` / `${init_cap:,.2f}` (`{tot_roi:+.2f}%`)",
-        f"🚀 *ETAPA V9* (`{eng.get('v9_started_at', '-')}`): `${v9_pnl:+,.2f}` (`{v9_roi:+.2f}%`)",
-        f"📊 *Posiciones*: `{len(eng['open_positions'])}/{V9_CONFIG['max_open_positions']}` | *W/L*: `{eng['wins']}/{eng['losses']}` | *Flotante*: `${unr:+,.2f}`",
+        f"📊 *RESUMEN V9.0*  (`BTC {state.get('global_regime', 'NORMAL')}`)",
+        f"💰 Total: `${eq:,.2f}` (`{tot_roi:+.2f}%` vs `$3,000`)",
+        f"🚀 Etapa V9: `${v9_pnl:+,.2f}` (`{v9_roi:+.2f}%`) | W/L: `{eng['wins']}/{eng['losses']}`",
+        f"📈 Abiertas: `{len(eng['open_positions'])}/{V9_CONFIG['max_open_positions']}` | Flotante: `${unr:+,.2f}`",
     ]
     if eng["open_positions"]:
-        lines.append("")
         for sym, p in eng["open_positions"].items():
+            emoji = "🟢" if float(p.get("unrealized_pnl", 0.0)) >= 0 else "🔴"
             lines.append(
-                f"   • `{p['side']}` *{sym}*: `${p['entry_price']:,.4f}` → `${p['current_price']:,.4f}` "
-                f"| SL: `${p['stop_loss']:,.4f}` | PnL: `${p['unrealized_pnl']:+,.2f}` (`{p['unrealized_pnl_pct']:+.2f}%`)"
+                f"{emoji} *{sym}* `{p['side']}`: `${p['entry_price']:,.4f}` → `${p['current_price']:,.4f}` "
+                f"| SL `${p['stop_loss']:,.4f}` | `${p['unrealized_pnl']:+,.2f}`"
             )
     else:
-        lines.append("\nℹ️ _Sin posiciones abiertas — esperando cruce EMA20/50 + ADX≥22 en cierre 4H._")
+        lines.append("ℹ️ Sin posiciones abiertas.")
     return "\n".join(lines)
 
 

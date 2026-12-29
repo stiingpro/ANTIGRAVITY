@@ -67,10 +67,12 @@ class TelegramInterface:
         for cmd_name, handler in commands:
             self.dp.message(Command(cmd_name))(handler)
 
-        logger.info("🤖 Telegram Bot Iniciado (comandos V9 registrados).")
+        # Cualquier frase en texto libre (sin `/`) responde 1 solo mensaje limpio
+        self.dp.message()(self.handle_free_text)
+
+        logger.info("🤖 Telegram Bot Iniciado (modo silencioso, comandos + texto libre V9).")
         
         self.polling_task = asyncio.create_task(self.dp.start_polling(self.bot))
-        await self.send_alert("🚀 *Antigravity V9.0 CTA Tendencia 4H* Iniciado 24/7 (Motor Único, Velas 4H Cerradas).")
 
     async def stop(self):
         if self.polling_task:
@@ -363,8 +365,10 @@ class TelegramInterface:
     async def cmd_tendencia(self, message: types.Message):
         """Analiza BTC y ETH con 4 indicadores para determinar bull/bear."""
         try:
-            await message.answer("🔍 Analizando tendencia macro (BTC + ETH)...")
-            
+            try:
+                await message.bot.send_chat_action(message.chat.id, "typing")
+            except Exception:
+                pass
             connector = self.orchestrator.connector
             symbols = ['BTCUSDT', 'ETHUSDT']
             results = []
@@ -509,7 +513,10 @@ class TelegramInterface:
     async def cmd_analista(self, message: types.Message):
         """Ejecuta el Escáner Multi-Activo del Analista Senior (Macro, Cripto, Commodities, Acciones)."""
         try:
-            await message.answer("🏛️ *Ejecutando Escáner Institucional Multi-Activo...*\n_(Analizando Macro, Degradación Monetaria, Cripto, Commodities y Acciones)_", parse_mode="Markdown")
+            try:
+                await message.bot.send_chat_action(message.chat.id, "typing")
+            except Exception:
+                pass
             from core.senior_analyst import SeniorMarketAnalyst
             analyst = SeniorMarketAnalyst()
             report = await asyncio.to_thread(analyst.generate_executive_report)
@@ -525,7 +532,10 @@ class TelegramInterface:
     async def cmd_quant(self, message: types.Message):
         """Ejecuta el escáner Quant Desk Pro ($0) en modo solo-lectura."""
         try:
-            await message.answer("🧠 *Ejecutando Quant Desk Pro ($0)...*\n_(Derivados, CVD, Volume Profile, Carry, Pairs, Macro y Reconciliación)_", parse_mode="Markdown")
+            try:
+                await message.bot.send_chat_action(message.chat.id, "typing")
+            except Exception:
+                pass
             from core.quant_intelligence import generate_telegram_quant_report
             report = await asyncio.to_thread(generate_telegram_quant_report)
             try:
@@ -537,9 +547,12 @@ class TelegramInterface:
             logger.error(f"Error in cmd_quant: {e}")
 
     async def cmd_demo(self, message: types.Message):
-        """Ejecuta un escaneo en vivo V9.0 y devuelve el panel CTA Tendencia 4H."""
+        """Devuelve un único resumen limpio en vivo de V9.0 CTA Tendencia 4H."""
         try:
-            await message.answer("📡 *Escaneando 9 activos nativos en velas 4H cerradas (V9.0 CTA)...*", parse_mode="Markdown")
+            try:
+                await message.bot.send_chat_action(message.chat.id, "typing")
+            except Exception:
+                pass
             import demo_trifecta_2026 as demo
             state = demo.load_state()
             await asyncio.to_thread(demo.run_live_scan, state)
@@ -550,6 +563,22 @@ class TelegramInterface:
                 await message.answer(text.replace("*", "").replace("_", "").replace("`", ""))
         except Exception as e:
             await message.answer(f"❌ Error en /demo: {e}")
+
+    async def handle_free_text(self, message: types.Message):
+        """Responde 1 solo mensaje limpio ante texto libre sin `/` (ej. 'demo', 'como vamos', 'resumen')."""
+        txt = (message.text or "").strip().lower()
+        if not txt or txt.startswith("/"):
+            return
+        if any(k in txt for k in ("quant", "derivad", "pairs", "carry", "audit", "reconcil")):
+            await self.cmd_quant(message)
+        elif any(k in txt for k in ("tendencia", "mercado", "btc")):
+            await self.cmd_tendencia(message)
+        elif any(k in txt for k in ("analista", "macro")):
+            await self.cmd_analista(message)
+        elif any(k in txt for k in ("ayuda", "help", "comando")):
+            await self.cmd_help(message)
+        else:
+            await self.cmd_demo(message)
 
     # ─── Helper: EMA ───
     def _calc_ema(self, data, period):
